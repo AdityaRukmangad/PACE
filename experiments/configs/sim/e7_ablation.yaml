@@ -1,0 +1,22 @@
+name: e7_ablation
+notes: >
+  Ablation of PACE components on W4 synthetic with drift and heterogeneous cost.
+workloads:
+  - kind: w4
+    zipf: {s: 1.1, n_keys: 100000, rate: 2000, duration_s: 5400, drift_period_s: [300, 1800], drift_mode: shuffle, cost_cv: 1.0}
+    epoch_s: 10
+policies:
+  - pace
+  - pace_f
+  - pace_c
+  - pace_s
+  - {id: pace_noq, policy: pace, kw: {quantile: false}}
+  - {id: pace_nofb, policy: pace, kw: {feedback: false}}
+  - {id: pace_nosticky, policy: pace, kw: {stickiness: false}}
+  - {id: pace_nochurn, policy: pace, kw: {churn_limit: false}}
+  - {id: pace_exactcost, policy: pace, kw: {cost_noise: 0.0}}
+  - {id: pace_noisycost, policy: pace, kw: {cost_noise: 0.3}}
+P: [16]
+seeds: [1, 2, 3]
+eval: {load: 0.75, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}

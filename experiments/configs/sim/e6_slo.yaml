@@ -1,0 +1,12 @@
+name: e6_slo
+notes: >
+  RQ4: SLO tightness and load. p99 vs fan-out trade-off. W4 synthetic, cost CV 0.5.
+workloads:
+  - kind: w4
+    zipf: {s: 1.1, n_keys: 100000, rate: 2000, duration_s: 5400, drift_period_s: 1800, drift_mode: shuffle, cost_cv: 0.5}
+    epoch_s: 10
+policies: [shuffle, pkg, dchoices, checkco, pace]
+P: [16]
+seeds: [1, 2, 3]
+eval: {load: [0.6, 0.75, 0.85], slo_factor: [3, 5, 10, 20], eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}

@@ -1,0 +1,13 @@
+name: e5_cost
+notes: >
+  RQ3: heterogeneous per-key cost (synthetic lognormal work units, CV sweep). Count-based
+  policies see counts; PACE-C/PACE see a measured cost table with 10 % relative noise.
+workloads:
+  - kind: w4
+    zipf: {s: 1.1, n_keys: 100000, rate: 2000, duration_s: 5400, drift_period_s: 1800, drift_mode: shuffle, cost_cv: [0.0, 0.5, 1.0, 2.0]}
+    epoch_s: 10
+policies: [hash, shuffle, pkg, dchoices, checkco, pace_s, pace_c, pace]
+P: [16]
+seeds: [1, 2, 3]
+eval: {load: 0.75, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}

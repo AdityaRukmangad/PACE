@@ -1,0 +1,22 @@
+name: e4_periodic
+notes: >
+  RQ2 periodic case (synthetic stand-in for W1 until the NYC trace is processed): the hot set
+  changes every 3 h and the pattern repeats daily. 3 days at 60 s epochs; day 1 is warm-up
+  (the seasonal model needs one day of history).
+workloads:
+  - kind: w4
+    zipf: {s: 1.1, n_keys: 100000, rate: 500, duration_s: 259200, drift_period_s: 10800, drift_mode: shuffle, cost_cv: 0.0}
+    epoch_s: 60
+    daily: true
+policies:
+  - hash
+  - pkg
+  - checkco
+  - pace_s
+  - pace_f
+  - pace
+  - {id: pace_noq, policy: pace, kw: {quantile: false}}
+P: [16]
+seeds: [1, 2, 3]
+eval: {load: 0.75, slo_factor: 5, eval_from_s: 86400}
+pace_defaults: {cost_noise: 0.1}

@@ -1,0 +1,11 @@
+name: sim_smoke
+notes: tiny end-to-end check of the runner (synthetic)
+workloads:
+  - kind: w4
+    zipf: {s: 1.1, n_keys: 20000, rate: 2000, duration_s: 900, drift_period_s: 300, drift_mode: shuffle, cost_cv: 1.0}
+    epoch_s: 10
+policies: [hash, pkg, checkco, pace]
+P: [8]
+seeds: [1]
+eval: {load: 0.75, slo_factor: 5, eval_from_s: 300}
+pace_defaults: {cost_noise: 0.1}

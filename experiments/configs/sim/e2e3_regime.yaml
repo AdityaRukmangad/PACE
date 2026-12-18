@@ -1,0 +1,13 @@
+name: e2e3_regime
+notes: >
+  E2 skew sweep x E3 scaling = RQ5 regime map. W4 synthetic, hot set reshuffled every 30 min,
+  uniform cost. 1.5 h per run; the first 30 min are warm-up (not scored).
+workloads:
+  - kind: w4
+    zipf: {s: [0.8, 1.0, 1.2, 1.4], n_keys: 100000, rate: 2000, duration_s: 5400, drift_period_s: 1800, drift_mode: shuffle, cost_cv: 0.0}
+    epoch_s: 10
+policies: [hash, local_global, shuffle, salting, pkg, dchoices, wchoices, checkco, pace]
+P: [4, 8, 16, 32, 64]
+seeds: [1, 2, 3]
+eval: {load: 0.75, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}

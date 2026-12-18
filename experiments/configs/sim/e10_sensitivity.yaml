@@ -1,0 +1,20 @@
+name: e10_sensitivity
+notes: Sensitivity of PACE to q, K, g_min, alpha-free parameters (W4 synthetic).
+workloads:
+  - kind: w4
+    zipf: {s: 1.1, n_keys: 100000, rate: 2000, duration_s: 5400, drift_period_s: 1800, drift_mode: shuffle, cost_cv: 1.0}
+    epoch_s: 10
+policies:
+  - pace
+  - {id: q0.5, policy: pace, kw: {q: 0.5}}
+  - {id: q0.75, policy: pace, kw: {q: 0.75}}
+  - {id: q0.99, policy: pace, kw: {q: 0.99}}
+  - {id: K100, policy: pace, kw: {k: 100}}
+  - {id: K300, policy: pace, kw: {k: 300}}
+  - {id: K3000, policy: pace, kw: {k: 3000}}
+  - {id: gmin0.05, policy: pace, kw: {g_min: 0.05}}
+  - {id: gmin0.2, policy: pace, kw: {g_min: 0.2}}
+P: [16]
+seeds: [1, 2]
+eval: {load: 0.75, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}

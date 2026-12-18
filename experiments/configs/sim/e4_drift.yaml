@@ -1,0 +1,24 @@
+name: e4_drift
+notes: >
+  RQ2: forecasting vs reactive under shifting skew. Four W4 drift regimes (synthetic) at 10 s
+  epochs; the daily-periodic synthetic stand-in for W1 is in e4_periodic.yaml.
+workloads:
+  - kind: w4
+    zipf: {s: 1.1, n_keys: 100000, rate: 2000, duration_s: 5400, drift_period_s: 0, cost_cv: 0.0}
+    epoch_s: 10
+  - kind: w4
+    zipf: {s: 1.1, n_keys: 100000, rate: 2000, duration_s: 5400, drift_period_s: [300, 1800], drift_mode: [rotate, shuffle], drift_shift: 1000, cost_cv: 0.0}
+    epoch_s: 10
+policies:
+  - hash
+  - pkg
+  - dchoices
+  - checkco
+  - pace_s
+  - pace_f
+  - pace
+  - {id: pace_noq, policy: pace, kw: {quantile: false}}
+P: [16]
+seeds: [1, 2, 3]
+eval: {load: 0.75, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}
