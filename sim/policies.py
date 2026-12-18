@@ -372,6 +372,17 @@ def _route_with_table(table, hw, key_idx, count) -> EpochResult:
 
 
 # ------------------------------------------------------------------ PACE and its modes
+def finite_sample_cap(cap: float, u: float, z: float) -> float:
+    """Largest rho with rho + z*sqrt(rho*u) <= cap: a worker at utilisation rho receives about
+    rho/u records per window, whose Poisson spread adds z*sqrt(rho/u) records = z*sqrt(rho*u)
+    utilisation. Few records per window (large u) lower the cap; many leave it unchanged."""
+    if z <= 0 or u <= 0:
+        return cap
+    b = z * math.sqrt(u)
+    x = (-b + math.sqrt(b * b + 4 * cap)) / 2
+    return x * x
+
+
 @dataclass
 class PaceConfig:
     forecast: bool = True  # seasonal blend (A1, PACE); False = reactive EWMA (A2, A3)
@@ -392,6 +403,11 @@ class PaceConfig:
     slo_setpoint: float = 0.8  # controller setpoint, fraction of T (frozen on the diagnostic trace)
     cost_noise: float = 0.0  # relative noise of the measured cost table (1/64 sampling)
     oracle: bool = False  # DIAGNOSTIC ONLY: plan on the epoch's true counts (not causal)
+    # Low-rate fixes (revision after the W2 2 h loss; tuned on the first 12 h of W2/W3 24 h)
+    fs_z: float = 0.0  # A: finite-sample cap, rho + z*sqrt(rho*u) <= cap (u = util per record)
+    point_loads: bool = False  # B: place on point forecasts; the margin is per worker (A)
+    per_record: bool = False  # C: records of a split key go to the least-loaded holder
+    n_min: float = float("inf")  # C applies while forecast records per worker per window < n_min
 
 
 MODES = {
@@ -437,6 +453,7 @@ class PacePolicy(Policy):
         self.log: list[dict] = []
         self._stats: dict | None = None
         self._truth: dict | None = None
+        self._n_per_worker = float("inf")
 
     def _util(self, counts: float, k: int | None) -> float:
         """Utilisation units: tuples × cost × tau / epoch length."""
@@ -457,7 +474,8 @@ class PacePolicy(Policy):
             key=lambda k: -upper[k] * (self.cost_table[self.key_pos[k]] if self.cfg.cost else 1),
         )
         hot = hot[: self.cfg.k]
-        loads = {k: self._util(upper[k], self.key_pos[k]) for k in hot}
+        src = point if self.cfg.point_loads else upper
+        loads = {k: self._util(src[k], self.key_pos[k]) for k in hot}
         scale = r_hat / self.prev_total if self.prev_total else 1.0
         cold = (self.prev_cold * scale).tolist()
         total = sum(self._util(point[k], self.key_pos[k]) for k in hot) + sum(cold)
@@ -469,6 +487,9 @@ class PacePolicy(Policy):
             cap = self.ctrl.update(es, scv, st.get("p99"), at_risk)
         else:
             cap = (1 + self.cfg.eps) * mean_load
+        if self.cfg.fs_z > 0:
+            cap = finite_sample_cap(cap, self._util(1.0, None), self.cfg.fs_z)
+        self._n_per_worker = r_hat / self.p
         hw = {k: int(self.hw[self.key_pos[k]]) for k in hot}
         pl = plan(loads, cold, self.p, cap, self.prev, hw, self.params, total=total)
         self.log.append(
@@ -504,7 +525,10 @@ class PacePolicy(Policy):
             else None
         )
         self._plan(start)
-        res = _route_with_table(self.table, self.hw, key_idx, count)
+        if self.cfg.per_record and self._n_per_worker < self.cfg.n_min:
+            res = self._route_per_record(e, key_idx, count)
+        else:
+            res = _route_with_table(self.table, self.hw, key_idx, count)
         prev_w = self.prev.workers if self.prev is not None else {}
         kl, cl = key_idx.tolist(), count.tolist()
         cold_mask = np.array([k not in self.table and self.ctx.keys[k] not in prev_w for k in kl])
@@ -518,6 +542,34 @@ class PacePolicy(Policy):
         if self.log:
             res.info = self.log[-1]
         return res
+
+    def _route_per_record(self, e, key_idx, count) -> EpochResult:
+        """C: records in random arrival order, round-robin over S sources; each source keeps
+        its own cost-weighted send counts for the current window (as the choice baselines
+        keep local counts). A split key's record goes to the holder with the lowest local
+        load; an unsplit key's record goes to its planned (or hashed) worker."""
+        n_units = count.astype(np.int64)
+        uk = np.repeat(key_idx, n_units)
+        order = np.random.default_rng([self.ctx.seed, e, 7]).permutation(uk.size)
+        uk = uk[order].tolist()
+        s_n, p = self.ctx.sources, self.p
+        local = [[0.0] * p for _ in range(s_n)]
+        cw = self.cost_table if self.cfg.cost else np.ones(len(self.cost_table))
+        acc: dict[int, int] = {}
+        for i, k in enumerate(uk):
+            tgt = self.table.get(k)
+            loc = local[i % s_n]
+            if not tgt:
+                w = int(self.hw[k])
+            elif len(tgt) == 1:
+                w = tgt[0]
+            else:
+                w = min(tgt, key=lambda x: loc[x])
+            loc[w] += cw[k]
+            acc[k * p + w] = acc.get(k * p + w, 0) + 1
+        kw = np.fromiter(acc.keys(), dtype=np.int64, count=len(acc))
+        cnt = np.fromiter(acc.values(), dtype=np.int64, count=len(acc))
+        return EpochResult(kw // p, kw % p, cnt)
 
     def feedback(self, e, stats):
         self._stats = stats

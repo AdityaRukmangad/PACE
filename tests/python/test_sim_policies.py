@@ -159,3 +159,57 @@ def test_pace_oracle_plans_on_true_counts():
     from sim.policies import PaceConfig
 
     assert PaceConfig().oracle is False  # diagnostic only, never on by default
+
+
+def test_finite_sample_cap():
+    from sim.policies import finite_sample_cap
+
+    assert finite_sample_cap(0.9, 0.04, 0.0) == 0.9
+    lo = finite_sample_cap(0.9, 0.04, 1.0)  # ~22 records per worker per window
+    hi = finite_sample_cap(0.9, 1e-5, 1.0)  # ~90 000 records
+    assert lo < hi < 0.9 and hi > 0.89
+    assert np.isclose(lo + 1.0 * np.sqrt(lo * 0.04), 0.9)
+    assert finite_sample_cap(0.9, 0.04, 2.0) < lo
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [
+        dict(per_record=True),
+        dict(fs_z=1.0, point_loads=True),
+        dict(fs_z=1.0, point_loads=True, per_record=True, n_min=1e9),
+    ],
+)
+def test_pace_low_rate_fixes_conserve_records_and_respect_holders(kw):
+    ec = zipf_epochs(1.2, epochs=6, per_epoch=400)
+    runs = []
+    for _ in range(2):
+        pol = make_policy("pace", t_slo=1.0, **kw)
+        pol.reset(ctx(ec, 8, seed=3))
+        out = []
+        for e, (start, k, c) in enumerate(ec.epochs()):
+            r = pol.route_epoch(e, start, k, c)
+            got = np.bincount(r.key_idx, weights=r.count, minlength=len(ec.keys))
+            want = np.bincount(k, weights=c, minlength=len(ec.keys))
+            assert np.array_equal(got, want)
+            for key, w in zip(r.key_idx.tolist(), r.worker.tolist(), strict=True):
+                allowed = pol.table.get(key) or [int(pol.hw[key])]
+                assert w in allowed  # C only chooses among the plan's holders
+            out.append(r.loads(8))
+        runs.append(np.array(out))
+    assert np.array_equal(runs[0], runs[1])
+
+
+def test_pace_c_off_above_n_min():
+    ec = zipf_epochs(1.2, epochs=4, per_epoch=4000)
+    a, b = (make_policy("pace", t_slo=1.0, per_record=True, n_min=n) for n in (0.0, 1e9))
+    outs = []
+    for pol in (a, b):
+        pol.reset(ctx(ec, 8, seed=3))
+        outs.append(
+            [pol.route_epoch(e, s, k, c).loads(8) for e, (s, k, c) in enumerate(ec.epochs())]
+        )
+    plain = make_policy("pace", t_slo=1.0)
+    plain.reset(ctx(ec, 8, seed=3))
+    base = [plain.route_epoch(e, s, k, c).loads(8) for e, (s, k, c) in enumerate(ec.epochs())]
+    assert np.array_equal(np.array(outs[0]), np.array(base))  # n_min 0: C never applies

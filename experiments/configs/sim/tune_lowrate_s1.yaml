@@ -1,0 +1,19 @@
+name: tune_lowrate_s1
+notes: >
+  TUNING (not an evaluation): stage 1 of the low-rate revision, hours 0-12 of the 24 h W2/W3
+  replays, first 30 min warm-up. Selects fs_z for PACE-AB (see docs/decisions.md).
+workloads:
+  - {kind: file, path: data/epochs/w2_24h_wiki_e10s.parquet, epoch_s: 10, from_s: 0, to_s: 43200}
+  - {kind: file, path: data/epochs/w2_24h_wiki_title_e10s.parquet, epoch_s: 10, from_s: 0, to_s: 43200}
+  - {kind: file, path: data/epochs/w3_24h_like_subject_e10s.parquet, epoch_s: 10, from_s: 0, to_s: 43200}
+policies:
+  - pace
+  - {id: pace_ab_z0.5, policy: pace, kw: {fs_z: 0.5, point_loads: true}}
+  - {id: pace_ab_z1, policy: pace, kw: {fs_z: 1.0, point_loads: true}}
+  - {id: pace_ab_z1.5, policy: pace, kw: {fs_z: 1.5, point_loads: true}}
+  - {id: pace_ab_z2, policy: pace, kw: {fs_z: 2.0, point_loads: true}}
+  - {id: pace_ab_z3, policy: pace, kw: {fs_z: 3.0, point_loads: true}}
+P: [8, 16, 32]
+seeds: [1]
+eval: {load: 0.75, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}
