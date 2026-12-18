@@ -20,6 +20,7 @@ import numpy as np
 import pandas as pd
 
 from sim.data import EpochCounts, load_epoch_counts
+from sim.evaluate import EvalConfig, evaluate
 from sim.policies import POLICIES
 
 G0_P = 16
@@ -36,23 +37,10 @@ def noise_floor(totals: np.ndarray, p: int, seed: int) -> np.ndarray:
     return np.array([imbalance(rng.multinomial(int(n), np.full(p, 1 / p))) for n in totals])
 
 
-def simulate(
-    ec: EpochCounts, policy: str, p: int, seed: int = 1, **kw
-) -> tuple[pd.DataFrame, dict]:
-    pol = POLICIES[policy](**kw)
-    pol.reset(p, ec.keys, seed)
-    rows, cum = [], np.zeros(p)
-    for e, (start, k, c) in enumerate(ec.epochs()):
-        r = pol.route_epoch(e, k, c)
-        cum += r.loads
-        rows.append((start, r.loads.sum(), imbalance(r.loads), r.fanout, k.size))
-    df = pd.DataFrame(rows, columns=["epoch_start", "events", "lambda", "fanout", "keys"])
-    info = pol.describe() | {"lambda_trace": imbalance(cum)}
-    return df, info
-
-
 def summarize(ec: EpochCounts, policy: str, p: int, seed: int = 1, **kw) -> dict:
-    df, info = simulate(ec, policy, p, seed, **kw)
+    """Count-based imbalance only (G0 is about key skew, before any cost model)."""
+    cfg = EvalConfig(latency=False, seed=seed)
+    df, info = evaluate(ec, policy, p, np.ones(len(ec.keys)), cfg, **kw)
     w = df["events"] / df["events"].sum()
     floor = noise_floor(ec.totals(), p, seed)
     return {
@@ -62,16 +50,13 @@ def summarize(ec: EpochCounts, policy: str, p: int, seed: int = 1, **kw) -> dict
         "P": p,
         "epochs": len(df),
         "events_per_worker_median": float(df["events"].median() / p),
-        "lambda_median": float(df["lambda"].median()),
-        "lambda_p95": float(df["lambda"].quantile(0.95)),
-        "lambda_wmean": float((df["lambda"] * w).sum()),
+        "lambda_median": float(df["lambda_count"].median()),
+        "lambda_p95": float(df["lambda_count"].quantile(0.95)),
+        "lambda_wmean": float((df["lambda_count"] * w).sum()),
         "lambda_trace": info["lambda_trace"],
         "lambda_floor_median": float(np.median(floor)),
         "fanout_mean": float(df["fanout"].mean()),
         "keys_mean": float(df["keys"].mean()),
-        "notes": ";".join(
-            f"{k}={v}" for k, v in info.items() if k not in ("policy", "lambda_trace")
-        ),
     }
 
 

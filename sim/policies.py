@@ -1,228 +1,510 @@
-"""Routing policies on per-epoch key counts (TASKS T0.6 skeleton; ported fully in T2.6).
+"""Routing policies on per-epoch key counts.
 
-Each policy sees one epoch at a time (key indices and counts) and returns per-worker loads
-(tuple counts) and the fan-out F = sum over keys of the number of distinct workers the key used
-in that epoch. Loads are counts here; cost-weighted loads come with the cost table (Phase 1).
+Every policy sees epoch e's (key, count) pairs and returns assignment triples (key, worker, count):
+how many of the key's tuples each worker processed. ``sim.evaluate`` turns them into count and
+cost loads, λ, fan-out and queue-simulated latency, so all policies are scored identically.
+Policies that plan (CheckCo, salting, PACE) only use information from earlier epochs.
 
-Approximation shared by the tuple-level policies (PKG, D-Choices): an epoch's tuples are replayed
-in "units" of up to ``unit`` tuples of one key, in a seeded random interleaving, dealt round-robin
-to S sources (sources see uniform 1/S samples, spec §5.2). ``unit = 1`` is exact tuple-level
-replay; larger units trade fidelity for speed and are reported with the results. Experiment E0
-measures the simulator against Flink.
+Approximation shared by the tuple-level policies (PKG, D-/W-Choices): an epoch's tuples are
+replayed in "units" of up to ``unit`` tuples of one key, in a seeded random interleaving, dealt
+round-robin to S sources (sources see uniform 1/S samples, spec §5.2). ``unit = 1`` is exact.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
+from sim.forecast import Forecaster
 from sim.hashing import flink_operator_index, murmur_choices
+from sim.planner import Plan, PlannerParams, plan
+from sim.queueing import SloController
 
 PKG_SEEDS = (13, 17)  # authors' implementation (github.com/gdfm/partial-key-grouping)
 
 
 @dataclass
 class EpochResult:
-    loads: np.ndarray  # (P,) tuples per worker
-    fanout: float  # sum over keys of distinct workers used
+    key_idx: np.ndarray
+    worker: np.ndarray
+    count: np.ndarray
+    info: dict = field(default_factory=dict)
+
+    def loads(self, p: int, weights: np.ndarray | None = None) -> np.ndarray:
+        w = self.count if weights is None else self.count * weights[self.key_idx]
+        return np.bincount(self.worker, weights=w, minlength=p).astype(float)
+
+    @property
+    def fanout(self) -> int:
+        return int(np.count_nonzero(self.count))
+
+
+@dataclass
+class Context:
+    """What the evaluator tells a policy: P, keys, per-key true cost (cost units), the time per
+    cost unit tau (s), epoch length (s), sources, seed."""
+
+    p: int
+    keys: list[str]
+    cost: np.ndarray
+    tau: float
+    epoch_s: float
+    sources: int = 8
+    seed: int = 1
+
+
+def split_even(c: int, s: int) -> np.ndarray:
+    base, rem = divmod(int(c), s)
+    return np.full(s, base) + (np.arange(s) < rem)
 
 
 class Policy:
     name = "base"
 
-    def reset(self, p: int, keys: list[str], seed: int = 1) -> None:
-        self.p, self.keys, self.seed = p, keys, seed
+    def reset(self, ctx: Context) -> None:
+        self.ctx = ctx
+        self.p = ctx.p
+        self.hw = flink_operator_index(ctx.keys, ctx.p)  # hash worker of every key
 
-    def route_epoch(self, e: int, key_idx: np.ndarray, count: np.ndarray) -> EpochResult:
+    def route_epoch(
+        self, e: int, start: int, key_idx: np.ndarray, count: np.ndarray
+    ) -> EpochResult:
         raise NotImplementedError
+
+    def feedback(self, e: int, stats: dict) -> None:
+        """Observed latency statistics of epoch e (used by the SLO controller)."""
 
     def describe(self) -> dict:
         return {"policy": self.name}
 
 
+# ------------------------------------------------------------------ Flink built-ins / practice
 class HashPolicy(Policy):
-    """B1: Flink ``keyBy`` on the String key (exact key-group assignment)."""
+    """B1 / B1-2S: Flink ``keyBy`` on the String key (exact key-group assignment). B1-2S routes
+    identically by construction (RouteKeyTable), so it differs only in Flink overhead."""
 
     name = "hash"
 
-    def reset(self, p, keys, seed=1):
-        super().reset(p, keys, seed)
-        self.worker = flink_operator_index(keys, p)
+    def route_epoch(self, e, start, key_idx, count):
+        return EpochResult(key_idx, self.hw[key_idx], count)
 
-    def route_epoch(self, e, key_idx, count):
-        loads = np.bincount(self.worker[key_idx], weights=count, minlength=self.p)
-        return EpochResult(loads, float(key_idx.size))
+
+class LocalGlobalPolicy(HashPolicy):
+    """B2 local-global aggregation: a combiner in each source pre-aggregates mini-batches of 1000
+    records, then hash routing. The keyed stage receives one record per (source, batch, key).
+    Modelled for pure aggregation (all per-record work combinable): per-record work that needs
+    keyed state cannot be pre-combined, and for such work B2 is just hash. See baseline_notes."""
+
+    name = "local_global"
+
+    def __init__(self, batch: int = 1000):
+        self.batch = batch
+
+    def route_epoch(self, e, start, key_idx, count):
+        n = int(count.sum())
+        s = self.ctx.sources
+        per_src = n / s
+        batches = max(1, math.ceil(per_src / self.batch))
+        size = min(self.batch, per_src)
+        pk = count / n if n else count * 0.0
+        combined = s * batches * (1 - (1 - pk) ** size)
+        combined = np.minimum(count, np.maximum(1, np.round(combined))).astype(np.int64)
+        return EpochResult(key_idx, self.hw[key_idx], combined, {"raw_records": n})
 
 
 class ShufflePolicy(Policy):
-    """B3: each of S sources sends round-robin; the pointer persists across epochs.
-    Fan-out is the expectation P·(1 − (1 − 1/P)^c) per key (tuples of a key land on effectively
-    random workers when interleaved with other keys)."""
+    """B3: round-robin routing. Loads are balanced to within one tuple per source; each key's
+    tuples go to consecutive workers from a rotating pointer (fan-out min(c, P))."""
 
     name = "shuffle"
 
-    def __init__(self, sources: int = 8):
-        self.s = sources
+    def reset(self, ctx):
+        super().reset(ctx)
+        self.ptr = 0
 
-    def reset(self, p, keys, seed=1):
-        super().reset(p, keys, seed)
-        self.ptr = np.zeros(self.s, dtype=np.int64)
-
-    def route_epoch(self, e, key_idx, count):
-        n = int(count.sum())
-        per_src = np.full(self.s, n // self.s) + (np.arange(self.s) < n % self.s)
-        loads = np.zeros(self.p)
-        for s, m in enumerate(per_src):
-            full, rest = divmod(int(m), self.p)
-            loads += full
-            idx = (self.ptr[s] + np.arange(rest)) % self.p
-            np.add.at(loads, idx, 1)
-            self.ptr[s] = (self.ptr[s] + m) % self.p
-        fan = float(np.sum(self.p * (1 - (1 - 1 / self.p) ** count)))
-        return EpochResult(loads, fan)
-
-    def describe(self):
-        return {"policy": self.name, "sources": self.s}
+    def route_epoch(self, e, start, key_idx, count):
+        p = self.p
+        ks, ws, cs = [], [], []
+        for k, c in zip(key_idx.tolist(), count.tolist(), strict=True):
+            full, rem = divmod(c, p)
+            if full:
+                ks.append(np.full(p, k))
+                ws.append(np.arange(p))
+                cs.append(np.full(p, full) + ((np.arange(p) - self.ptr) % p < rem))
+            else:
+                ks.append(np.full(rem, k))
+                ws.append((self.ptr + np.arange(rem)) % p)
+                cs.append(np.ones(rem, dtype=np.int64))
+            self.ptr = (self.ptr + rem) % p
+        return EpochResult(np.concatenate(ks), np.concatenate(ws), np.concatenate(cs))
 
 
+class StaticSaltingPolicy(Policy):
+    """B4: practitioner salting. Keys whose share in a profiling segment (the first
+    ``profile_epochs`` epochs) exceeds (1+ε)/P get a fixed s = ⌈share·P/(1+ε)⌉ salts; salt j of
+    key k goes where Flink hashes the string "k#j" (collisions are part of the practice)."""
+
+    name = "salting"
+
+    def __init__(self, eps: float = 0.1, profile_epochs: int = 30):
+        self.eps, self.profile_epochs = eps, profile_epochs
+
+    def reset(self, ctx):
+        super().reset(ctx)
+        self.prof = np.zeros(len(ctx.keys))
+        self.salts: dict[int, np.ndarray] | None = None
+
+    def route_epoch(self, e, start, key_idx, count):
+        if self.salts is None and e >= self.profile_epochs:
+            share = self.prof / max(1.0, self.prof.sum())
+            hot = np.flatnonzero(share > (1 + self.eps) / self.p)
+            self.salts = {}
+            for k in hot:
+                s = min(self.p, math.ceil(share[k] * self.p / (1 + self.eps)))
+                names = [f"{self.ctx.keys[k]}#{j}" for j in range(s)]
+                self.salts[int(k)] = flink_operator_index(names, self.p)
+        if self.salts is None:
+            np.add.at(self.prof, key_idx, count)
+            return EpochResult(key_idx, self.hw[key_idx], count)
+        ks, ws, cs = [], [], []
+        for k, c in zip(key_idx.tolist(), count.tolist(), strict=True):
+            tgt = self.salts.get(k)
+            if tgt is None:
+                ks.append(k), ws.append(int(self.hw[k])), cs.append(c)
+            else:
+                for w, part in zip(tgt.tolist(), split_even(c, len(tgt)).tolist(), strict=True):
+                    ks.append(k), ws.append(w), cs.append(part)
+        return EpochResult(np.asarray(ks), np.asarray(ws), np.asarray(cs))
+
+
+# ------------------------------------------------------------ tuple-level literature baselines
 class _UnitReplay(Policy):
-    """Shared unit-level replay for tuple-level policies with per-source local load estimates."""
-
-    def __init__(self, sources: int = 8, max_units: int = 20_000):
-        self.s = sources
+    def __init__(self, max_units: int = 20_000):
         self.max_units = max_units
         self.units_used: list[int] = []
 
-    def reset(self, p, keys, seed=1):
-        super().reset(p, keys, seed)
-        self.local = [[0.0] * p for _ in range(self.s)]
+    def reset(self, ctx):
+        super().reset(ctx)
+        self.s = ctx.sources
+        self.local = [[0.0] * ctx.p for _ in range(self.s)]
+        ch = murmur_choices(ctx.keys, ctx.p, PKG_SEEDS)
+        self.c1, self.c2 = ch[:, 0].tolist(), ch[:, 1].tolist()
 
     def _units(self, e, key_idx, count):
         n = int(count.sum())
         unit = max(1, math.ceil(n / self.max_units))
         self.units_used.append(unit)
-        n_units = -(-count // unit)  # ceil
+        n_units = -(-count // unit)
         uk = np.repeat(key_idx, n_units)
-        size = np.full(uk.size, float(unit))
-        last = np.cumsum(n_units) - 1  # the last unit of each key carries the remainder
+        size = np.full(uk.size, unit, dtype=np.int64)
+        last = np.cumsum(n_units) - 1
         size[last] = count - (n_units - 1) * unit
-        order = np.random.default_rng([self.seed, e]).permutation(uk.size)
+        order = np.random.default_rng([self.ctx.seed, e]).permutation(uk.size)
         return uk[order].tolist(), size[order].tolist()
 
+    def _choose(self, k: int, loc: list[float]) -> int:
+        a, b = self.c1[k], self.c2[k]
+        return b if loc[a] > loc[b] else a
+
+    def _before_epoch(self, key_idx, count) -> None:
+        pass
+
+    def route_epoch(self, e, start, key_idx, count):
+        self._before_epoch(key_idx, count)
+        uk, size = self._units(e, key_idx, count)
+        acc: dict[int, int] = {}
+        p, s_n = self.p, self.s
+        for i, (k, sz) in enumerate(zip(uk, size, strict=True)):
+            loc = self.local[i % s_n]
+            w = self._choose(k, loc)
+            loc[w] += sz
+            acc[k * p + w] = acc.get(k * p + w, 0) + sz
+        kw = np.fromiter(acc.keys(), dtype=np.int64, count=len(acc))
+        cnt = np.fromiter(acc.values(), dtype=np.int64, count=len(acc))
+        self._after_epoch(key_idx, count)
+        return EpochResult(kw // p, kw % p, cnt)
+
+    def _after_epoch(self, key_idx, count) -> None:
+        pass
+
     def describe(self):
-        return {"policy": self.name, "sources": self.s, "max_units": self.max_units,
-                "unit_max": max(self.units_used, default=1)}  # fmt: skip
+        return {"policy": self.name, "unit_max": max(self.units_used, default=1)}
 
 
 class PKGPolicy(_UnitReplay):
-    """L1 Partial Key Grouping (Nasir et al., ICDE 2015), following the authors' Storm code:
-    two murmur3_128 choices (seeds 13, 17); pick the one with the lower *local* count; ties go to
-    the first choice."""
+    """L1 Partial Key Grouping (Nasir et al., ICDE 2015), as the authors' Storm code: two
+    murmur3_128 choices (seeds 13, 17), lower *local* count wins, ties to the first."""
 
     name = "pkg"
 
-    def reset(self, p, keys, seed=1):
-        super().reset(p, keys, seed)
-        ch = murmur_choices(keys, p, PKG_SEEDS)
-        self.c1, self.c2 = ch[:, 0].tolist(), ch[:, 1].tolist()
 
-    def route_epoch(self, e, key_idx, count):
-        uk, size = self._units(e, key_idx, count)
-        loads = [0.0] * self.p
-        used: set[int] = set()
-        c1, c2, local, s_n, p = self.c1, self.c2, self.local, self.s, self.p
-        for i, (k, sz) in enumerate(zip(uk, size, strict=True)):
-            loc = local[i % s_n]
-            a, b = c1[k], c2[k]
-            w = b if loc[a] > loc[b] else a
-            loc[w] += sz
-            loads[w] += sz
-            used.add(k * p + w)
-        return EpochResult(np.asarray(loads), float(len(used)))
+class _HeadPolicy(_UnitReplay):
+    """Shared by D-Choices and W-Choices (Nasir et al., ICDE 2016) — PROVISIONAL: the head
+    threshold θ = theta_factor/P and the d estimator are placeholders until the paper is
+    checked; frequencies are exact merged counts of earlier epochs."""
 
-
-class DChoicesPolicy(_UnitReplay):
-    """L2 D-Choices (Nasir et al., ICDE 2016) — PROVISIONAL (docs/baseline_notes.md).
-
-    Head keys (local frequency >= theta) get d hash choices, the rest get PKG's two. The head
-    threshold default and the d estimator below are placeholders until the paper is checked in
-    T2.3; frequencies are exact merged counts of earlier epochs (an error-free, globally merged
-    Space-Saving, which flatters D-Choices slightly). Numbers from this
-    class must not be reported before that check.
-    """
-
-    name = "dchoices"
-
-    def __init__(self, sources=8, max_units=20_000, theta_factor=0.2, eps=1e-4):
-        super().__init__(sources, max_units)
+    def __init__(self, max_units=20_000, theta_factor=0.2, eps=1e-4):
+        super().__init__(max_units)
         self.theta_factor, self.eps = theta_factor, eps
 
-    def reset(self, p, keys, seed=1):
-        super().reset(p, keys, seed)
-        ch = murmur_choices(keys, p, PKG_SEEDS)
-        self.c1, self.c2 = ch[:, 0].tolist(), ch[:, 1].tolist()
-        self.seen = np.zeros(len(keys))
-        self.seen_total = 0.0
-        self._dch: dict[int, list[int]] = {}
-        self.d_history: list[int] = []
+    def reset(self, ctx):
+        super().reset(ctx)
+        self.seen = np.zeros(len(ctx.keys))
+        self.head: set[int] = set()
 
-    def _choices(self, k: int, d: int) -> list[int]:
-        c = self._dch.get(k)
-        if c is None or len(c) < d:
-            seeds = PKG_SEEDS + tuple(101 + i for i in range(max(0, d - 2)))
-            c = murmur_choices([self.keys[k]], self.p, seeds)[0].tolist()
-            self._dch[k] = c
-        return c[:d]
+    def _before_epoch(self, key_idx, count):
+        tot = self.seen.sum()
+        self.head = set()
+        if tot > 0:
+            f = self.seen / tot
+            self.head = set(np.flatnonzero(f >= self.theta_factor / self.p).tolist())
+            self._on_head(f)
 
-    def _estimate_d(self, head_freqs: np.ndarray, tail_mass: float) -> int:
-        p, eps = self.p, self.eps
-        if head_freqs.size == 0:
-            return 2
-        d = max(2, math.ceil(head_freqs[0] * p / (1 + eps)))
-        while d < p:
-            b = p - p * ((p - 1) / p) ** (head_freqs.size * d)
-            if head_freqs.sum() + (b / p) ** 2 * tail_mass <= (b / p) * (1 + eps):
-                break
-            d += 1
-        return min(d, p)
+    def _on_head(self, f):
+        pass
 
-    def route_epoch(self, e, key_idx, count):
-        theta = self.theta_factor / self.p
-        if self.seen_total > 0:
-            f = self.seen / self.seen_total
-            head = np.flatnonzero(f >= theta)
-            hf = np.sort(f[head])[::-1]
-            d = self._estimate_d(hf, 1 - hf.sum())
-        else:
-            head, d = np.array([], dtype=np.int64), 2
-        self.d_history.append(d)
-        is_head = set(head.tolist())
-        uk, size = self._units(e, key_idx, count)
-        loads = [0.0] * self.p
-        used: set[int] = set()
-        for i, (k, sz) in enumerate(zip(uk, size, strict=True)):
-            loc = self.local[i % self.s]
-            cands = self._choices(k, d) if k in is_head else (self.c1[k], self.c2[k])
-            w = min(cands, key=lambda c: loc[c])  # first minimum, like PKG's tie rule
-            loc[w] += sz
-            loads[w] += sz
-            used.add(k * self.p + w)
+    def _after_epoch(self, key_idx, count):
         np.add.at(self.seen, key_idx, count)
-        self.seen_total += float(count.sum())
-        return EpochResult(np.asarray(loads), float(len(used)))
+
+
+class DChoicesPolicy(_HeadPolicy):
+    name = "dchoices"
+
+    def reset(self, ctx):
+        super().reset(ctx)
+        self.d, self._dch, self.d_hist = 2, {}, []
+
+    def _on_head(self, f):
+        hf = np.sort(f[list(self.head)])[::-1] if self.head else np.zeros(0)
+        p, eps = self.p, self.eps
+        d = 2
+        if hf.size:
+            d = max(2, math.ceil(hf[0] * p / (1 + eps)))
+            tail = 1 - hf.sum()
+            while d < p:
+                b = p - p * ((p - 1) / p) ** (hf.size * d)
+                if hf.sum() + (b / p) ** 2 * tail <= (b / p) * (1 + eps):
+                    break
+                d += 1
+        self.d = min(d, p)
+        self.d_hist.append(self.d)
+
+    def _choose(self, k, loc):
+        if k not in self.head:
+            return super()._choose(k, loc)
+        c = self._dch.get(k)
+        if c is None or len(c) < self.d:
+            seeds = PKG_SEEDS + tuple(101 + i for i in range(max(0, self.d - 2)))
+            c = murmur_choices([self.ctx.keys[k]], self.p, seeds)[0].tolist()
+            self._dch[k] = c
+        return min(c[: self.d], key=lambda w: loc[w])
 
     def describe(self):
-        return super().describe() | {
-            "provisional": True, "theta": f"{self.theta_factor}/P",
-            "d_median": float(np.median(self.d_history)) if self.d_history else None,
-        }  # fmt: skip
+        d_med = float(np.median(self.d_hist)) if self.d_hist else 2.0
+        return super().describe() | {"provisional": True, "d_median": d_med}
+
+
+class WChoicesPolicy(_HeadPolicy):
+    name = "wchoices"
+
+    def _choose(self, k, loc):
+        if k not in self.head:
+            return super()._choose(k, loc)
+        return min(range(self.p), key=lambda w: loc[w])
+
+    def describe(self):
+        return super().describe() | {"provisional": True}
+
+
+class CheckCoPolicy(Policy):
+    """L4 CheckCo, implemented from the project spec's summary (the paper was not available):
+    at each re-plan (= epoch, standing in for the checkpoint interval) the merged counts of the
+    previous epoch ĉ are taken as the forecast; the top-K keys get σ(k) = ⌈ĉ(k)/L⌉ splits with
+    L = Σĉ/P, and all pieces are packed LPT (largest first, least-loaded worker, distinct
+    workers per key) on top of the hashed cold keys. Counts only; no keyed-state handling."""
+
+    name = "checkco"
+
+    def __init__(self, k: int = 1000):
+        self.k = k
+
+    def reset(self, ctx):
+        super().reset(ctx)
+        self.table: dict[int, list[int]] = {}
+
+    def route_epoch(self, e, start, key_idx, count):
+        res = _route_with_table(self.table, self.hw, key_idx, count)
+        # re-plan for the next epoch from this epoch's merged counts
+        order = np.argsort(-count, kind="stable")
+        top = order[: self.k]
+        total = float(count.sum())
+        L = total / self.p if total else 1.0
+        cold = np.bincount(self.hw[np.delete(key_idx, top)], weights=np.delete(count, top),
+                           minlength=self.p).astype(float)  # fmt: skip
+        loads = cold.copy()
+        pieces = []
+        for i in top:
+            s = min(self.p, max(1, math.ceil(count[i] / L)))
+            pieces += [(count[i] / s, int(key_idx[i]), j, s) for j in range(s)]
+        pieces.sort(key=lambda t: (-t[0], t[1], t[2]))
+        table: dict[int, list[int]] = {}
+        for size, k, _j, _s in pieces:
+            used = table.setdefault(k, [])
+            w = min((i for i in range(self.p) if i not in used), key=lambda i: (loads[i], i))
+            used.append(w)
+            loads[w] += size
+        self.table = table
+        return res
+
+
+def _route_with_table(table, hw, key_idx, count) -> EpochResult:
+    ks, ws, cs = [], [], []
+    for k, c in zip(key_idx.tolist(), count.tolist(), strict=True):
+        tgt = table.get(k)
+        if not tgt:
+            ks.append(k), ws.append(int(hw[k])), cs.append(c)
+        else:
+            for w, part in zip(tgt, split_even(c, len(tgt)).tolist(), strict=True):
+                ks.append(k), ws.append(w), cs.append(part)
+    return EpochResult(np.asarray(ks), np.asarray(ws), np.asarray(cs))
+
+
+# ------------------------------------------------------------------ PACE and its modes
+@dataclass
+class PaceConfig:
+    forecast: bool = True  # seasonal blend (A1, PACE); False = reactive EWMA (A2, A3)
+    quantile: bool = True  # upper-quantile margin
+    cost: bool = True  # loads × measured cost (A2, PACE); False = counts
+    slo: bool = True  # SLO-derived cap with feedback (A3, PACE); False = fixed ε
+    feedback: bool = True  # integral correction of the model cap
+    stickiness: bool = True
+    churn_limit: bool = True
+    eps: float = 0.1  # fixed imbalance target when slo=False
+    k: int = 1000
+    q: float = 0.9
+    g_min: float = 0.1
+    eta: float = 0.05
+    chi: float = 0.2
+    t_slo: float | None = None  # seconds; set by the evaluator from the experiment
+    cost_noise: float = 0.0  # relative noise of the measured cost table (1/64 sampling)
+
+
+MODES = {
+    "pace_f": dict(forecast=True, quantile=True, cost=False, slo=False),  # A1
+    "pace_c": dict(forecast=False, quantile=False, cost=True, slo=False),  # A2
+    "pace_s": dict(forecast=False, quantile=False, cost=False, slo=True),  # A3
+    "pace": dict(forecast=True, quantile=True, cost=True, slo=True),  # full
+}
+
+
+class PacePolicy(Policy):
+    def __init__(self, name: str = "pace", **overrides):
+        self.name = name
+        base = dict(MODES.get(name, MODES["pace"]))
+        base.update(overrides)
+        self.cfg = PaceConfig(**base)
+
+    def reset(self, ctx):
+        super().reset(ctx)
+        c = self.cfg
+        self.fc = Forecaster(q=c.q, track=2 * c.k, seasonal=c.forecast, quantile=c.quantile)
+        rng = np.random.default_rng([ctx.seed, 99])
+        noise = rng.normal(0, c.cost_noise, len(ctx.keys)) if c.cost_noise else 0.0
+        self.cost_table = np.maximum(1e-9, ctx.cost * (1 + noise))
+        self.key_pos = {k: i for i, k in enumerate(ctx.keys)}
+        self.params = PlannerParams(
+            g_min=c.g_min, eta=c.eta if c.stickiness else 0.0, chi=c.chi if c.churn_limit else 1.0
+        )
+        self.ctrl = SloController(c.t_slo, feedback=c.feedback) if c.slo else None
+        self.prev: Plan | None = None
+        self.table: dict[int, list[int]] = {}
+        self.prev_cold = np.zeros(self.p)
+        self.prev_total = 0.0
+        self.log: list[dict] = []
+        self._stats: dict | None = None
+
+    def _util(self, counts: float, k: int | None) -> float:
+        """Utilisation units: tuples × cost × tau / epoch length."""
+        c = self.cost_table[k] if (self.cfg.cost and k is not None) else self._mean_cost
+        return counts * c * self.ctx.tau / self.ctx.epoch_s
+
+    def _plan(self, start: int) -> None:
+        point, upper, r_hat = self.fc.forecast(start)
+        self.table = {}
+        if not upper:
+            return
+        hot = sorted(
+            upper,
+            key=lambda k: -upper[k] * (self.cost_table[self.key_pos[k]] if self.cfg.cost else 1),
+        )
+        hot = hot[: self.cfg.k]
+        loads = {k: self._util(upper[k], self.key_pos[k]) for k in hot}
+        scale = r_hat / self.prev_total if self.prev_total else 1.0
+        cold = (self.prev_cold * scale).tolist()
+        total = sum(self._util(point[k], self.key_pos[k]) for k in hot) + sum(cold)
+        mean_load = total / self.p
+        if self.ctrl is not None:
+            st = self._stats or {}
+            at_risk = bool(self.prev and self.prev.at_risk)
+            es, scv = st.get("es", self._es0), st.get("scv", self._scv0)
+            cap = self.ctrl.update(es, scv, st.get("p99"), at_risk)
+        else:
+            cap = (1 + self.cfg.eps) * mean_load
+        hw = {k: int(self.hw[self.key_pos[k]]) for k in hot}
+        pl = plan(loads, cold, self.p, cap, self.prev, hw, self.params, total=total)
+        self.log.append({"start": start, "cap": pl.cap, "at_risk": pl.at_risk,
+                         "fanout_extra": pl.fanout_extra, "pred_lambda": pl.pred_lambda(),
+                         "churn": pl.churn(self.prev), "hot": len(hot)})  # fmt: skip
+        self.prev = pl
+        self.table = {self.key_pos[k]: ws for k, ws in pl.workers.items() if len(ws) > 1
+                      or ws[0] != hw[k]}  # fmt: skip
+
+    def route_epoch(self, e, start, key_idx, count):
+        if e == 0:
+            w = count * self.ctx.cost[key_idx]
+            self._mean_cost = float(w.sum() / max(1, count.sum()))
+            svc = self.ctx.cost[key_idx] * self.ctx.tau
+            self._es0 = float((count * svc).sum() / max(1, count.sum()))
+            m2 = float((count * svc**2).sum() / max(1, count.sum()))
+            self._scv0 = max(0.0, m2 / self._es0**2 - 1) if self._es0 > 0 else 1.0
+        self._plan(start)
+        res = _route_with_table(self.table, self.hw, key_idx, count)
+        prev_w = self.prev.workers if self.prev is not None else {}
+        kl, cl = key_idx.tolist(), count.tolist()
+        cold_mask = np.array([k not in self.table and self.ctx.keys[k] not in prev_w for k in kl])
+        ck, cc = key_idx[cold_mask].tolist(), count[cold_mask].tolist()
+        util = [self._util(c, k) for k, c in zip(ck, cc, strict=True)]
+        self.prev_cold = np.bincount(
+            self.hw[key_idx[cold_mask]], weights=util, minlength=self.p
+        ).astype(float)
+        self.prev_total = float(count.sum())
+        self.fc.observe(start, {self.ctx.keys[k]: int(c) for k, c in zip(kl, cl, strict=True)})
+        if self.log:
+            res.info = self.log[-1]
+        return res
+
+    def feedback(self, e, stats):
+        self._stats = stats
+
+    def describe(self):
+        return {"policy": self.name, **{k: v for k, v in self.cfg.__dict__.items()}}
 
 
 POLICIES = {
     "hash": HashPolicy,
+    "local_global": LocalGlobalPolicy,
     "shuffle": ShufflePolicy,
+    "salting": StaticSaltingPolicy,
     "pkg": PKGPolicy,
     "dchoices": DChoicesPolicy,
+    "wchoices": WChoicesPolicy,
+    "checkco": CheckCoPolicy,
 }
+
+
+def make_policy(name: str, **kw) -> Policy:
+    if name in MODES or name.startswith("pace"):
+        return PacePolicy(name if name in MODES else "pace", **kw)
+    return POLICIES[name](**kw)
