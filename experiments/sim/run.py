@@ -81,8 +81,20 @@ def _load_workload(wl: dict, seed: int) -> tuple[EpochCounts, np.ndarray, dict]:
     return ec, cost, desc
 
 
+def _plain(o):
+    return o.item() if hasattr(o, "item") else str(o)
+
+
+def _task_key(wl, seed, p, ev, pols) -> str:
+    blob = json.dumps([wl, seed, p, ev, pols], sort_keys=True, default=str)
+    return hashlib.sha1(blob.encode()).hexdigest()[:16]
+
+
 def _task(args) -> list[dict]:
     wl, seed, p, ev, pols, out_dir = args
+    done = out_dir / "rows" / f"{_task_key(wl, seed, p, ev, pols)}.json"
+    if done.exists():  # resume: this task finished in an earlier, interrupted run
+        return json.loads(done.read_text(encoding="utf-8"))
     ec, cost, desc = _load_workload(wl, seed)
     ev = dict(ev)
     if "eval_from_s" in ev:
@@ -100,6 +112,8 @@ def _task(args) -> list[dict]:
                      **{f"ev_{k}": v for k, v in dataclasses.asdict(ecfg).items()},
                      **{k: v for k, v in s.items() if k != "policy"},
                      "policy_impl": s["policy"], "wall_s": time.time() - t0})  # fmt: skip
+    done.parent.mkdir(parents=True, exist_ok=True)
+    done.write_text(json.dumps(rows, default=_plain), encoding="utf-8")
     return rows
 
 
@@ -138,11 +152,12 @@ def run(config: Path, workers: int | None = None, out_root: Path = RESULTS) -> p
         )
     ]
     tasks = [
-        (wl_i, seed, p, ev, pols, out)
+        (wl_i, seed, p, ev, [spec], out)
         for wl_i in wls
         for seed in cfg.get("seeds", [1])
         for p in cfg.get("P", [16])
         for ev in _expand(cfg.get("eval", {}))
+        for spec in pols
     ]  # fmt: skip
     rows: list[dict] = []
     workers = workers or min(len(tasks), os.cpu_count() or 1)

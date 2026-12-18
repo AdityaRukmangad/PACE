@@ -1,0 +1,23 @@
+name: tune_lowrate_s2p
+notes: >
+  TUNING (not an evaluation): stage 2 of the low-rate revision, hours 0-12 of the 24 h W2/W3
+  replays, first 30 min warm-up. Selects n_min for PACE-ABC (z 3) and PACE-C (see docs/decisions.md).
+workloads:
+  - {kind: file, path: data/epochs/w2_24h_wiki_e10s.parquet, epoch_s: 10, from_s: 0, to_s: 43200}
+  - {kind: file, path: data/epochs/w2_24h_wiki_title_e10s.parquet, epoch_s: 10, from_s: 0, to_s: 43200}
+  - {kind: file, path: data/epochs/w3_24h_like_subject_e10s.parquet, epoch_s: 10, from_s: 0, to_s: 43200}
+policies:
+  - {id: pace_abc_n25, policy: pace, kw: {fs_z: 3.0, point_loads: true, per_record: true, n_min: 25}}
+  - {id: pace_c_n25, policy: pace, kw: {per_record: true, n_min: 25}}
+  - {id: pace_abc_n50, policy: pace, kw: {fs_z: 3.0, point_loads: true, per_record: true, n_min: 50}}
+  - {id: pace_c_n50, policy: pace, kw: {per_record: true, n_min: 50}}
+  - {id: pace_abc_n100, policy: pace, kw: {fs_z: 3.0, point_loads: true, per_record: true, n_min: 100}}
+  - {id: pace_c_n100, policy: pace, kw: {per_record: true, n_min: 100}}
+  - {id: pace_abc_n200, policy: pace, kw: {fs_z: 3.0, point_loads: true, per_record: true, n_min: 200}}
+  - {id: pace_c_n200, policy: pace, kw: {per_record: true, n_min: 200}}
+  - {id: pace_abc_ninf, policy: pace, kw: {fs_z: 3.0, point_loads: true, per_record: true, n_min: .inf}}
+  - {id: pace_c_ninf, policy: pace, kw: {per_record: true, n_min: .inf}}
+P: [8, 16, 32]
+seeds: [1]
+eval: {load: 0.75, load_ref: p95, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}
