@@ -1,0 +1,12 @@
+\subsection{Uneven per-key cost (E5; RQ3)}\label{sec:e5}
+E5 gives each key a lognormal processing cost with mean 1 and coefficient of variation CV $\in\{0,0.5,1,2\}$ ($s=1.1$, $P=16$, hot set reshuffled every 30\,min, three seeds; Fig.~\ref{fig:e5}). Every baseline except round-robin balances tuple counts. With uniform cost (CV 0) PACE attains \NumCostaPaceSlo{}, CheckCo* \NumCostaCheckcoSlo{} and round-robin \NumCostaShuffleSlo{}. Once costs differ, balanced counts no longer mean balanced work: at CV 0.5 the median busy-time imbalance $\lambda_{\mathrm{cost}}$ is \NumCostbCheckcoLam{} for CheckCo*, \NumCostbPkgLam{} for PKG and \NumCostbDchoicesLam{} for D-Choices*, their attainment drops to \NumCostbCheckcoSlo{}, \NumCostbPkgSlo{} and \NumCostbDchoicesSlo{}, and it stays near zero at higher CV. PACE plans on cost-weighted loads and keeps $\lambda_{\mathrm{cost}}$ at \NumCostbPaceLam{}--\NumCostdPaceLam{} for all CVs; its attainment is \NumCostbPaceSlo{}, \NumCostcPaceSlo{} and \NumCostdPaceSlo{} at CV 0.5, 1 and 2, a few points below round-robin's (\NumCostbShuffleSlo{}, \NumCostcShuffleSlo{}, \NumCostdShuffleSlo{}), which balances cost by construction at \NumCostShuffleFan{} extra partials per window against PACE's \NumCostPaceFan{}. PACE is ahead of every count-based baseline in all \NumCostVsCheckcoN{} (CV, seed) pairs (Holm-adjusted $p=\NumCostVsCheckcoP{}$) and behind round-robin in all of them.
+
+At CV 2 every policy misses the SLO in most epochs, round-robin included. Round-robin, whose median imbalance is \NumCostdShuffleLam{}, attains only \NumCostdShuffleSlo{}, so at this CV the misses come from queueing behind highly variable service times rather than from placement; a split planner cannot fix that.
+
+The ablation variants separate the two ingredients. Balancing cost with a fixed imbalance target (A2) attains \NumCostbPaceCSlo{}--\NumCostcPaceCSlo{} at CV 0.5--1; adding the SLO cap to count-based balancing (A3) does not help once cost varies (\NumCostcPaceSSlo{} at CV 1). Cost weighting is what keeps the work balanced; the SLO-derived cap and the forecast add the rest.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/e5_cost_w4synthetic.pdf}
+\caption{E5: SLO attainment and busy-time imbalance vs.\ per-key cost CV, W4 synthetic ($s=1.1$, $P=16$). Lines: mean over three seeds; dots: seeds. Grey: ablation variants.}\label{fig:e5}
+\end{figure}

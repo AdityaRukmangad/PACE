@@ -178,6 +178,11 @@ def main():
             continue
         if tag == "Grid":
             grid_regime(m, df)
+        if tag == "Drift":
+            for (mode, per), g in df.groupby([df.z_drift_mode.fillna("none"),
+                                              df.z_drift_period_s.fillna(0)]):  # fmt: skip
+                t = "None" if not per else camel(str(mode))[:3] + DRIFT_TAG.get(int(per), "X")
+                per_policy(m, f"Drift{t}", g)
         if tag == "Abl":
             for per, g in df.groupby("z_drift_period_s"):
                 per_policy(m, f"Abl{DRIFT_TAG.get(int(per), camel(str(int(per))))}", g)

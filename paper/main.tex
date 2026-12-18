@@ -22,6 +22,7 @@
 \newcommand{\draftnote}[1]{\textcolor{red!70!black}{[#1]}}
 \graphicspath{{figures/}}
 \input{numbers}
+\input{claims}
 
 \begin{document}
 
@@ -32,7 +33,7 @@
 \maketitle
 
 \begin{abstract}
-Keyed stream operators send every record of a key to one worker, so a few hot keys overload a few workers and the job runs at the speed of the slowest one. Key splitting repairs balance at the price of extra partial results to merge and extra state copies, and existing partitioners choose how far to split from tuple counts observed after the skew appears, with imbalance as the objective. We study a different formulation: choose, per event-time window, the fewest splits that keep a per-worker utilisation cap derived from a p99 latency target, using forecast loads with an uncertainty margin and per-key processing cost instead of counts. PACE turns the latency target into a cap with an M/G/1 tail approximation, corrects the model online with an integral controller, places split pieces by list scheduling, and re-plans only at window boundaries so that two-stage aggregation stays exact without state migration. We implement the planner in Python and Java (bit-identical on 300 golden cases), a two-stage Apache Flink job that is exact for count, sum and HyperLogLog under every routing tested, and a trace-driven simulator whose routing matches Flink's: per-worker record counts differ by at most \EzeroMeanRelDiff{} on average and per-epoch imbalance by at most \EzeroLambdaDiffRound{}. On synthetic Zipf workloads (W4, labelled synthetic throughout) PACE \AbstractHeadline{} We also report where it loses: \AbstractLoss{} Results on real traces are pending.
+Keyed stream operators send all records of a key to one worker, so hot keys overload a few workers. Key splitting restores balance at the price of partial results to merge; existing partitioners split based on observed tuple counts and minimise imbalance. We study another formulation: per window, choose the fewest splits that keep every worker under a utilisation cap derived from a p99 latency target, using cost-weighted load forecasts with an uncertainty margin. PACE derives the cap from an M/G/1 approximation corrected online, places pieces by list scheduling, and re-plans only at window boundaries, so two-stage aggregation stays exact without state migration. We provide bit-identical Python and Java planners, a two-stage Apache Flink job that is exact under every routing tested, and a simulator whose routing matches Flink's within \EzeroMeanRelDiff{} per worker on average. On synthetic Zipf workloads PACE \AbstractHeadline{} It also loses: \AbstractLoss{} Results on real traces are pending.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -53,12 +54,12 @@ Key splitting sends a hot key to several workers and merges their partial result
 
 This paper studies a formulation that changes all three, implemented as PACE, and an experimental comparison against the partitioners Flink practitioners actually use. Our contributions are:
 \begin{enumerate}
-\item \textbf{An SLO-constrained minimum-fan-out formulation} of key splitting (\S\ref{sec:model}): per window, minimise the number of splits subject to a per-worker utilisation cap. The cap is derived from a p99 latency target through an M/G/1 tail approximation and corrected online by an integral controller with anti-windup.
+\item \textbf{An SLO-constrained minimum-fan-out formulation} of key splitting (\S\ref{sec:model}): per window, minimise the number of splits subject to a per-worker utilisation cap. The cap is derived from a p99 latency target through an M/G/1 tail approximation and corrected online by an integral controller with a setpoint below the target and conditional integration.
 \item \textbf{Cost-weighted, uncertainty-aware loads}: load forecasts (EWMA blended with a seasonal model) multiplied by measured per-key cost, with an empirical upper-quantile margin; and the observation that the feasibility test must use the point-forecast total, because a sum of per-key upper quantiles grossly overstates the total (\S\ref{sec:pace}).
 \item \textbf{Re-planning without state migration}: routing changes only at event-time window boundaries, and two-stage aggregation keyed by (route key, key, window) gives the single-stage result exactly for mergeable aggregates (Prop.~\ref{prop:exact}); we check this in Flink for hash, round-robin, PKG and planned routing.
 \item \textbf{A reproducible study}: a simulator whose routing model is validated against Flink, nine partitioners, a skew-regime map, ablations and sensitivity, with paired statistics over seeds. Where PACE loses, we say so.
 \end{enumerate}
-We do not claim that forecasting hot keys, cost-aware partitioning, or list-scheduling bounds are new; related systems cover each of them (\S\ref{sec:related}). The question we test is whether combining them under a latency objective buys fewer splits for the same tail latency.
+We do not claim that forecasting hot keys, cost-aware partitioning, or list-scheduling bounds are new; related systems cover each of them (\S\ref{sec:related}). The question we test is whether combining them under a latency objective buys fewer splits for the same tail latency. \input{intro_answer}
 
 \section{Background and related work}\label{sec:related}
 \textbf{Hash partitioning and its fixes in Flink.} Flink maps a key to one of \emph{maxParallelism} key groups with a murmur hash of the key's hash code, then maps key groups to operator instances in contiguous ranges~\cite{carbone2017state}. Practitioners use two built-in remedies: local-global (two-phase) aggregation, which pre-combines records before the shuffle and works only for combinable functions, and manual salting of known hot keys, which needs a merge stage and a static list of keys.
@@ -164,7 +165,7 @@ t-digest~\cite{dunning2021tdigest} merges only approximately; we report its quan
 \end{itemize}
 
 \section{Conclusion}
-We cast key splitting for latency-sensitive aggregation as minimising fan-out under a latency-derived utilisation cap, with cost-weighted forecast loads and re-planning only at window boundaries. In a simulator validated against Flink's routing, \ConclusionHeadline{} The next steps are real traces, a closed-loop Flink deployment of the forecaster and controller, and full-text verification of the closest systems.
+We cast key splitting for latency-sensitive aggregation as minimising fan-out under a latency-derived utilisation cap, with cost-weighted forecast loads and re-planning only at window boundaries. In a simulator validated against Flink's routing, \ConclusionHeadline{} The next steps are real traces, a closed-loop Flink deployment of the forecaster and controller, a piece-count rule that starts from the lower bound and falls back to the conservative rule when the plan is short, and full-text verification of the closest systems.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}

@@ -1,0 +1,14 @@
+\subsection{Shifting skew (E4; RQ2)}\label{sec:e4}
+E4 holds skew and scale fixed ($s=1.1$, $P=16$, uniform cost) and changes how the hot set moves: not at all, rotated by 1\,000 ranks or reshuffled every 30 or 5\,min, and a daily-periodic schedule (hot set changes every 3\,h, the day repeats; 3 days at 60\,s epochs, day 1 unscored), all W4 synthetic (Fig.~\ref{fig:e4}). Because cost is uniform here, cost weighting plays no role, and the comparison isolates the load model.
+
+PACE attains \NumDriftNonePaceSlo{} without drift, \NumDriftRotThirtyPaceSlo{}--\NumDriftShuThirtyPaceSlo{} with 30\,min drift, \NumDriftRotFivePaceSlo{}--\NumDriftShuFivePaceSlo{} with 5\,min drift and \NumPeriodicPaceSlo{} on the periodic schedule. CheckCo* stays at \NumDriftRotFiveCheckcoSlo{}--\NumDriftNoneCheckcoSlo{} and PKG and D-Choices* below 0.7 in every regime: at $s=1.1$, $P=16$ they are in the failure region of \S\ref{sec:e2e3} even without drift.
+
+\textbf{The margin, not the forecaster, carries PACE.} The variant without the upper-quantile margin uses the same forecaster and loses \NumDriftNonePaceNoqSlo{} vs.\ \NumDriftNonePaceSlo{} without drift and \NumDriftShuThirtyPaceNoqSlo{} vs.\ \NumDriftShuThirtyPaceSlo{} with 30\,min reshuffles. The reactive variant A3 (EWMA only, no margin, SLO cap) does as well as the forecast without margin (\NumDriftShuThirtyPaceSSlo{} vs.\ \NumDriftShuThirtyPaceNoqSlo{} with 30\,min reshuffles, \NumPeriodicPaceSSlo{} vs.\ \NumPeriodicPaceNoqSlo{} on the periodic schedule). The seasonal blend therefore adds little even where the load repeats daily; under random drift it falls back to the EWMA, as designed. What helps is sizing pieces for the upper quantile of each key's forecast error, which leaves room for the keys that are rising. With uniform cost, the SLO-derived cap and a fixed 10\,\% imbalance target perform alike (A1: \NumDriftShuThirtyPaceFSlo{}, \NumPeriodicPaceFSlo{}).
+
+With 5\,min drift every variant loses 0.2--0.3 of attainment: the hot set changes every 30 epochs, and each change costs a few epochs of overload plus the time to drain the backlog. No policy we ran handles this regime well at load 0.75. Per-record schemes such as PKG adapt within an epoch, but at this skew they fail for the reasons of \S\ref{sec:e2e3}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/e4_drift_w4synthetic.pdf}
+\caption{E4: SLO attainment under shifting skew, W4 synthetic ($s=1.1$, $P=16$, uniform cost; three seeds). Grey hatched bars are PACE variants. D-Choices* was not run on the 3-day periodic schedule.}\label{fig:e4}
+\end{figure*}

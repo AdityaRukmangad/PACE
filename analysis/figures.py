@@ -187,7 +187,7 @@ def fig_e2e3():
     _save(fig, "e2_skew_w4synthetic")
 
     s12 = df[df.z_s == 1.2]
-    fig, axs = plt.subplots(1, 2, figsize=(FULL_W * 0.7, 2.2), gridspec_kw={"wspace": 0.38})
+    fig, axs = plt.subplots(1, 2, figsize=(COL_W, 2.0), gridspec_kw={"wspace": 0.45})
     _lines(axs[0], s12, "P", "slo_attainment", pols, ylim=(-0.03, 1.03))
     axs[0].set(xscale="log", xlabel="parallelism P", ylabel="SLO attainment", title="(a) s = 1.2")
     _lines(axs[1], s12, "P", "fanout_extra_mean", _splitting(s12, pols), logy=True,
@@ -198,7 +198,7 @@ def fig_e2e3():
         ax.set_xticks(sorted(df.P.unique()), labels=[str(p) for p in sorted(df.P.unique())])
         ax.minorticks_off()
     h, lab = axs[0].get_legend_handles_labels()
-    fig.legend(h, lab, loc="center left", bbox_to_anchor=(1.0, 0.5))
+    fig.legend(h, lab, loc="upper center", ncol=3, bbox_to_anchor=(0.5, -0.1), fontsize=5.8)
     fig.suptitle("E3: scaling, W4 synthetic", x=0.01, ha="left", y=1.04, fontsize=7.5)
     _save(fig, "e3_scaling_w4synthetic")
 
@@ -291,22 +291,25 @@ def _regime_label(r):
 HATCHES = ["////", "....", "xxxx", "\\\\"]
 
 
-def _bars(ax, df, group, metric, policies, labels=None):
-    a = _agg(df, ["policy", group], metric)
-    groups = list(dict.fromkeys(df[group]))
+def _bars(ax, df, group, metric, policies, labels=None, groups=None):
+    """Grouped bars: mean over seeds, each seed a dot."""
+    groups = groups or list(dict.fromkeys(df[group]))
     width = 0.8 / len(policies)
     for i, pol in enumerate(policies):
-        d = a[a.policy == pol].set_index(group).reindex(groups)
+        g = df[df.policy == pol]
+        mean = g.groupby(group)[metric].mean().reindex(groups)
         # PACE variants outside the main set: grey with a hatch each (palette stays <= 8 hues)
         if pol in MAIN:
             lab, col, _ = style(pol)
             hatch = None
         else:
             lab, col, hatch = labels.get(pol, pol), "#d0d0d0", HATCHES[i % len(HATCHES)]
-        ax.bar(np.arange(len(groups)) + (i - (len(policies) - 1) / 2) * width, d["mean"],
-               width * 0.9, yerr=d["ci"].fillna(0), color=col, label=lab, hatch=hatch,
-               edgecolor="white" if hatch is None else TEXT2, linewidth=0.3,
-               error_kw={"lw": 0.6, "capsize": 1})  # fmt: skip
+        x = np.arange(len(groups)) + (i - (len(policies) - 1) / 2) * width
+        ax.bar(x, mean, width * 0.9, color=col, label=lab, hatch=hatch,
+               edgecolor="white" if hatch is None else TEXT2, linewidth=0.3)  # fmt: skip
+        for xi, gr in zip(x, groups, strict=True):
+            v = g.loc[g[group] == gr, metric].to_numpy()
+            ax.scatter(np.full(v.size, xi), v, s=3, color=TEXT2, lw=0, zorder=3)
     ax.set_xticks(range(len(groups)), labels=groups)
 
 
@@ -318,13 +321,17 @@ def fig_e4():
         return
     d = pd.concat(frames, ignore_index=True)
     d["regime"] = d.apply(_regime_label, axis=1)
-    pols = list(dict.fromkeys(d.policy))
-    lbl = ABLATION_LABEL
+    pols = [p for p in MAIN if p in set(d.policy) and p != "hash"]
+    pols += [p for p in dict.fromkeys(d.policy) if p not in MAIN]
+    order = ["no drift", "rotate 30 min", "shuffle 30 min", "rotate 5 min", "shuffle 5 min",
+             "daily 180 min"]  # fmt: skip
+    groups = [g for g in order if g in set(d.regime)]
     fig, ax = plt.subplots(figsize=(FULL_W, 2.0))
-    _bars(ax, d, "regime", "slo_attainment", pols, lbl)
+    _bars(ax, d, "regime", "slo_attainment", pols, ABLATION_LABEL, groups)
     ax.set(ylabel="SLO attainment", ylim=(0, 1.05))
-    ax.legend(ncol=8, loc="lower center", bbox_to_anchor=(0.5, -0.38))
-    ax.set_title("E4: shifting skew, W4 synthetic (s = 1.1, P = 16)", loc="left")
+    ax.legend(ncol=5, loc="lower center", bbox_to_anchor=(0.5, -0.45))
+    ax.set_title("E4: shifting skew, W4 synthetic (s = 1.1, P = 16; hash: 0 everywhere, not "
+                 "shown); bars: mean, dots: seeds", loc="left")  # fmt: skip
     _save(fig, "e4_drift_w4synthetic")
     summary_table(d, ["regime"], "e4_summary", "E4 (W4 synthetic): mean ± 95 % CI over 3 seeds.")
     tests_table(d.assign(workload=d.workload + d.regime), "e4_tests",
@@ -337,23 +344,31 @@ def fig_e5():
     if df is None:
         return
     pols = list(dict.fromkeys(df.policy))
-    fig, axs = plt.subplots(1, 2, figsize=(FULL_W * 0.7, 2.2))
-    cols = {p: style(p)[1] if p in MAIN else SLOTS[(i + 4) % 8] for i, p in enumerate(pols)}
+    pols = [p for p in MAIN if p in pols] + [p for p in pols if p not in MAIN]
+    abl_mk = dict(zip([p for p in pols if p not in MAIN], ["o", "s", "^", "D"], strict=False))
+    fig, axs = plt.subplots(1, 2, figsize=(FULL_W * 0.72, 2.2), gridspec_kw={"wspace": 0.35})
     for ax, metric, lab in ((axs[0], "slo_attainment", "SLO attainment"),
-                            (axs[1], "lambda_cost_median", "median per-epoch λ_cost")):  # fmt: skip
-        a = _agg(df, ["policy", "z_cost_cv"], metric)
+                            (axs[1], "lambda_cost_median", "median per-epoch λ_cost (log)")):  # fmt: skip
         for pol in pols:
-            g = a[a.policy == pol].sort_values("z_cost_cv")
-            name = style(pol)[0] if pol in MAIN else ABLATION_LABEL.get(pol, pol)
-            ax.errorbar(g.z_cost_cv, g["mean"], yerr=g["ci"].fillna(0), label=name,
-                        color=cols[pol], marker=style(pol)[2] if pol in MAIN else "o",
-                        ls="-" if pol in MAIN else "--", capsize=1.5, ms=3.5)  # fmt: skip
+            g = df[df.policy == pol]
+            m = g.groupby("z_cost_cv")[metric].mean()
+            if pol in MAIN:
+                name, col, mk = style(pol)
+                ls = LINESTYLE.get(pol, "-")
+            else:
+                name, col, mk, ls = ABLATION_LABEL.get(pol, pol), GREY, abl_mk[pol], ":"
+            ax.plot(m.index, m.to_numpy(), color=col, marker=mk, ls=ls, ms=3.5, label=name,
+                    lw=1.8 if pol == "pace" else 1.1, zorder=3 if pol == "pace" else 2)  # fmt: skip
+            ax.scatter(g.z_cost_cv, g[metric], s=3, color=col, alpha=0.5, lw=0, zorder=1)
         ax.set(xlabel="per-key cost CV", ylabel=lab)
+    axs[0].set_ylim(-0.03, 1.03)
     axs[1].set_yscale("log")
+    axs[1].set_yticks([1, 1.5, 2, 3, 4], labels=["1", "1.5", "2", "3", "4"])
+    axs[1].minorticks_off()
     h, lab = axs[0].get_legend_handles_labels()
     fig.legend(h, lab, loc="center left", bbox_to_anchor=(1.0, 0.5))
-    fig.suptitle("E5: heterogeneous per-key cost, W4 synthetic (s = 1.1, P = 16)", x=0.01,
-                 ha="left", y=1.04, fontsize=7.5)  # fmt: skip
+    fig.suptitle("E5: heterogeneous per-key cost, W4 synthetic (s = 1.1, P = 16); lines: mean, "
+                 "dots: seeds", x=0.01, ha="left", y=1.04, fontsize=7.5)  # fmt: skip
     _save(fig, "e5_cost_w4synthetic")
     summary_table(df, ["z_cost_cv"], "e5_summary", "E5 (W4 synthetic): mean ± 95 % CI.")
     tests_table(df.assign(workload=df.workload), "e5_tests",
