@@ -190,6 +190,8 @@ def fresh(m: Macros):
         m.add(f"Fresh{c}AttMean", f"{r.att_mean:.2f}", r.att_mean)
         m.add(f"Fresh{c}AttMin", f"{r.att_min:.2f}", r.att_min)
         m.add(f"Fresh{c}Fan", f"{r.fan_mean:.3g}", r.fan_mean)
+    fam = int(t.wins.reindex(["pace", "pace_lazy", "pace2"], fill_value=0).sum())
+    m.add("FreshFamilyWins", str(fam))
     others = t.drop(index="pace2", errors="ignore").wins
     m.add("FreshRunnerUp", fr.style(others.idxmax())[0])
     m.add("FreshRunnerUpWins", str(int(others.max())))

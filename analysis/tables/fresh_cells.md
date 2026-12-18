@@ -2,8 +2,9 @@ Per-cell winners (fresh data)
 
 | exp            | cell               |   P | winner     |   win_att |      win_fan |   pace2_att |   pace2_fan | pareto                                                                                                       |
 |:---------------|:-------------------|----:|:-----------|----------:|-------------:|------------:|------------:|:-------------------------------------------------------------------------------------------------------------|
-| W1 taxi        | nyc_zone           |   8 | PACE-lazy  |  0.953671 |   0          |    0.960913 |   0.820833  | D-Choices*, PACE-2, PACE-lazy, PKG, Shuffle (B3), W-Choices*                                                 |
-| W1 taxi        | nyc_zone           |  16 | PACE-lazy  |  0.938294 |   0          |    0.966567 |   7.77143   | D-Choices*, PACE-2, PACE-lazy, PKG, Shuffle (B3), W-Choices*                                                 |
+| W1 taxi        | nyc_zone           |   8 | PACE-lazy  |  0.954663 |   0          |    0.959673 |   0.800992  | D-Choices*, PACE-2, PACE-lazy, PKG, Shuffle (B3), W-Choices*                                                 |
+| W1 taxi        | nyc_zone           |  16 | PACE-lazy  |  0.941518 |   0          |    0.964583 |   7.76538   | D-Choices*, PACE-2, PACE-lazy, PKG, Shuffle (B3), W-Choices*                                                 |
+| W1 taxi        | nyc_zone           |  32 | PACE-lazy  |  0.931597 |   0.0160218  |    0.987153 |  47.4608    | Hash (B1), PACE, PACE-2, PACE-lazy, Shuffle (B3), W-Choices*                                                 |
 | W2 wiki        | title              |   8 | CheckCo*   |  0.926832 |   0.00141844 |    0.921474 |   0.448897  | CheckCo*, D-Choices*, PACE-lazy, PKG, Shuffle (B3), W-Choices*                                               |
 | W2 wiki        | title              |  16 | PACE-2     |  0.918597 |   4.17175    |    0.918597 |   4.17175   | CheckCo*, D-Choices*, PACE-2, PACE-lazy, PKG, Shuffle (B3), W-Choices*                                       |
 | W2 wiki        | title              |  32 | PACE-2     |  0.947242 |  19.6659     |    0.947242 |  19.6659    | CheckCo*, D-Choices*, Hash (B1), PACE, PACE-2, PACE-lazy, PKG, Static salting (B4), Shuffle (B3), W-Choices* |

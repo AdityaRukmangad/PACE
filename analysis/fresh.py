@@ -105,7 +105,8 @@ def write_tables(w: pd.DataFrame, t: pd.DataFrame, n_cells: int):
         "mean extra partials"
     )
     (TAB_MD / "fresh_tally.md").write_text(cap + "\n\n" + tt.to_markdown(index=False) + "\n")
-    tex = tt.to_latex(index=False, escape=True, float_format=lambda v: f"{v:.3g}",
+    tex = tt.to_latex(index=False, escape=True,
+                      float_format=lambda v: f"{v:.0f}" if v >= 100 else f"{v:.3g}",
                       header=["Policy", "Wins", "Pareto", "Met", "Att. mean", "Att. min",
                               "Extra partials"])  # fmt: skip
     (TAB_TEX / "fresh_tally.tex").write_text(f"% {cap}\n" + tex)

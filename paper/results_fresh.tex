@@ -14,14 +14,15 @@ Table~\ref{tab:fresh} gives the tally over \FreshCells{} cells.
 \item PACE-2 wins \FreshPaceTwoWins{} cells and reaches attainment 0.9 in \FreshPaceTwoMet{}.
 \item The runner-up is \FreshRunnerUp{} with \FreshRunnerUpWins{} wins.
 \item PACE-2 is the most frequent winner, but it does not win a majority of cells.
+\item Counting both PACE variants (PACE-2 and PACE-lazy), our design wins \FreshFamilyWins{} of \FreshCells{} cells. PACE-lazy's worst cell, however, is \FreshPaceLazyAttMin{}.
 \end{itemize}
 The wins split cleanly by regime:
 \begin{itemize}
 \item W4, $P\ge16$: PACE-2 wins \FreshWfourBigPaceTwo{} cells.
 \item W4, $P\le8$: CheckCo* wins \FreshWfourSmallCheckco{}, almost always with no split at all.
-\item W2: PACE-2 wins \FreshWtwoPaceTwoWins{} of \FreshWtwoCells{} cells and is the only splitting policy that reaches 0.9 in every one.
+\item W2: PACE-2 wins \FreshWtwoPaceTwoWins{} of \FreshWtwoCells{} cells and reaches 0.9 in every one. W-Choices* and round-robin also reach 0.9 in every cell but win none, because PACE-2 or another policy meets the target with fewer partials.
 \item W3 control: CheckCo* wins all \FreshWthreeCells{} cells. Skew is low and no split is needed, and PACE-2's escalation still adds a few hundredths of a partial per window.
-\item W1: PACE-2 wins \FreshWonePaceTwoWinsAny{} of \FreshWoneCells{} cells; PACE-lazy wins the others with no extra partials.
+\item W1: PACE-lazy wins all \FreshWoneCells{} cells with almost no extra partials. W1 has few keys larger than a worker's share. PACE-2 attains more there (0.96--0.99) but splits more.
 \end{itemize}
 
 Paired over the cells (Wilcoxon signed-rank on cell means):
