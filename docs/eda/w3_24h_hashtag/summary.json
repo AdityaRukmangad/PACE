@@ -1,0 +1,30 @@
+{
+  "trace": "w3_24h_hashtag.parquet",
+  "workload": "W3",
+  "key": "hashtag",
+  "synthetic": false,
+  "epoch_s": 10,
+  "n_events": 1232602,
+  "n_keys": 244310,
+  "duration_h": 24.000353055555557,
+  "mean_rate_eps": 14.266016989495444,
+  "top1_share": 0.005193890647589409,
+  "top10_share": 0.0428443244453603,
+  "top100_share": 0.15051411566750664,
+  "zipf_head_slope": 0.7209476136343884,
+  "epoch_top1_share_median": 0.019417475728155338,
+  "epoch_top1_share_weighted_mean": 0.02147165102766343,
+  "epochs": 8637,
+  "epoch_events_median": 132.0,
+  "hourly_churn_median": 0.4371184371184371,
+  "hourly_churn_p90": 0.5443307757885762,
+  "out_of_order": {
+    "basis": "exact receive order (file, q)",
+    "fraction": 0.0,
+    "lateness_s_max": null,
+    "lateness_s_p50": null,
+    "lateness_s_p99": null
+  },
+  "epoch_counts_file": "data/epochs/w3_24h_hashtag_e10s.parquet",
+  "key_stats_file": "data/epochs/w3_24h_hashtag_keystats.parquet"
+}
