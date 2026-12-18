@@ -23,3 +23,4 @@ Each row: ID, question, answer, date, who decided. Defaults in TASKS.md apply un
 | P0-3 | NYC zones 264/265 (Unknown / Outside NYC) | Dropped (PU or DO), logged as a drop reason. 263 real zones remain. |
 | P0-4 | Wikimedia user names | Salted-hashed like DIDs (anonymous editors appear as IP addresses). Only the hash enters traces. |
 | P0-5 | Money columns (W1) | Stored as integer cents in double (`f0` fare, `f1` driver pay) so sums are exact and the DuckDB diff can require equality. |
+| P0-6 | **[DECISION] Gate G0 metric** | Proposed: *median per-epoch* λ_hash at P = 16 (epoch = window length) ≥ 2, reported next to a noise floor (λ of uniformly random routing of the same events). Alternatives: whole-trace λ (hides drifting hot sets: W4 example 2.25 per epoch vs 1.32 whole-trace) or volume-weighted mean. Open. |

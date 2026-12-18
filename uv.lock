@@ -296,6 +296,7 @@ dependencies = [
     { name = "pyyaml" },
     { name = "scipy" },
     { name = "sseclient-py" },
+    { name = "tabulate" },
     { name = "websockets" },
 ]
 
@@ -317,6 +318,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6" },
     { name = "scipy", specifier = ">=1.13" },
     { name = "sseclient-py", specifier = ">=1.8" },
+    { name = "tabulate", specifier = ">=0.10.0" },
     { name = "websockets", specifier = ">=13" },
 ]
 
@@ -561,6 +563,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/26/78/9b3fb5aa77342085aaf918b412b92638e3ffc579436dc49ddf72ee55ae69/sseclient_py-2.1.2.tar.gz", hash = "sha256:dc0365926fd55bc71de71ea5c3832986b972dece8ac3525f10e619d52fdc07d8", size = 85627, upload-time = "2026-12-12T16:24:50.635Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/44/8c/7616b0902b789c867979c84fe2ae003eadef46b7b320f58866df8fbfedbb/sseclient_py-2.1.2-py3-none-any.whl", hash = "sha256:60b8aaf54324fefe5325d7b9a3029dc7fde5bd3434e02a80faeb1ec0947997c1", size = 9258, upload-time = "2026-12-12T16:24:49.3Z" },
+]
+
+[[package]]
+name = "tabulate"
+version = "0.10.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/46/58/8c37dea7bbf769b20d58e7ace7e5edfe65b849442b00ffcdd56be88697c6/tabulate-0.10.0.tar.gz", hash = "sha256:e2cfde8f79420f6deeffdeda9aaec3b6bc5abce947655d17ac662b126e48a60d", size = 91754, upload-time = "2026-03-04T18:55:34.402Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/99/55/db07de81b5c630da5cbf5c7df646580ca26dfaefa593667fc6f2fe016d2e/tabulate-0.10.0-py3-none-any.whl", hash = "sha256:f0b0622e567335c8fabaaa659f1b33bcb6ddfe2e496071b743aa113f8774f2d3", size = 39814, upload-time = "2026-03-04T18:55:31.284Z" },
 ]
 
 [[package]]
