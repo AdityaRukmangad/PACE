@@ -40,3 +40,37 @@ def read_meta(path: str | Path) -> dict[str, Any]:
 
     raw = pq.read_schema(path).metadata or {}
     return json.loads(raw.get(b"pace.meta", b"{}"))
+
+
+def write_trace_stream(batches, out_path: Path, meta: dict[str, Any], wl: str) -> int:
+    """Write record batches holding eventTime, key, f0..f3 and optionally text, already in
+    event-time order, as a trace with ids 0..n-1. Writes ``<out>.meta.json`` with ``n_events``.
+    Returns the number of events."""
+    import numpy as np
+    import pyarrow.parquet as pq
+
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out_path.with_suffix(".parquet.tmp")
+    schema = schema_with_metadata(meta)
+    n = 0
+    with pq.ParquetWriter(tmp, schema, compression="zstd") as w:
+        for batch in batches:
+            m = batch.num_rows
+            names = batch.schema.names
+            cols = {
+                "id": pa.array(np.arange(n, n + m, dtype=np.int64)),
+                "eventTime": batch.column("eventTime"),
+                "key": batch.column("key"),
+                **{f: batch.column(f) for f in ("f0", "f1", "f2", "f3")},
+                "text": batch.column("text") if "text" in names else pa.nulls(m, pa.string()),
+                "wl": pa.array(np.full(m, WORKLOAD_IDS[wl], dtype=np.int32)),
+            }
+            w.write_table(
+                pa.table(cols).cast(TRACE_SCHEMA).replace_schema_metadata(schema.metadata)
+            )
+            n += m
+    tmp.replace(out_path)
+    full = dict(meta, n_events=n)
+    out_path.with_suffix(".meta.json").write_text(json.dumps(full, indent=2, sort_keys=True))
+    return n

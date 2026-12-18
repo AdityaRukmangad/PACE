@@ -19,16 +19,13 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import json
 import re
 from pathlib import Path
 
 import duckdb
-import numpy as np
 import pyarrow as pa
-import pyarrow.parquet as pq
 
-from ingest.trace_schema import TRACE_SCHEMA, WORKLOAD_IDS, schema_with_metadata
+from ingest.trace_schema import write_trace_stream
 
 PREPARE_VERSION = 1
 TZ = "America/New_York"
@@ -194,31 +191,8 @@ def prepare(
         WHERE drop_reason IS NULL
         ORDER BY eventTime, filename, file_row_number
     """
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out_path.with_suffix(".parquet.tmp")
-    n = 0
     reader = con.sql(query).to_arrow_reader(batch_rows)
-    with pq.ParquetWriter(tmp, schema_with_metadata(meta), compression="zstd") as w:
-        for batch in reader:
-            m = batch.num_rows
-            table = pa.table(
-                {
-                    "id": pa.array(np.arange(n, n + m, dtype=np.int64)),
-                    "eventTime": batch.column("eventTime").cast(pa.int64()),
-                    "key": batch.column("key"),
-                    "f0": batch.column("f0"),
-                    "f1": batch.column("f1"),
-                    "f2": batch.column("f2"),
-                    "f3": batch.column("f3"),
-                    "text": pa.nulls(m, pa.string()),
-                    "wl": pa.array(np.full(m, WORKLOAD_IDS["W1"], dtype=np.int32)),
-                }
-            )
-            w.write_table(table.cast(TRACE_SCHEMA).replace_schema_metadata(w.schema.metadata))
-            n += m
-    tmp.replace(out_path)
-    meta["n_events"] = n
-    out_path.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2, sort_keys=True))
+    meta["n_events"] = write_trace_stream(reader, out_path, meta, "W1")
     return meta
 
 
