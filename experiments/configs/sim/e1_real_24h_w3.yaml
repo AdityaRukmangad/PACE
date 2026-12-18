@@ -1,0 +1,15 @@
+name: e1_real_24h_w3
+notes: >
+  EVALUATION of the low-rate revision on the low-skew control: hours 12-24 of the 24 h W3 likes
+  replay (warm-up 11.5-12 h), parameters frozen on hours 0-12; 1 seed (run time).
+workloads:
+  - {kind: file, path: data/epochs/w3_24h_like_subject_e10s.parquet, epoch_s: 10, from_s: 41400, to_s: 86400}
+policies: [hash, salting, local_global, shuffle, pkg, dchoices, wchoices, checkco, pace,
+           {id: pace_lazy, policy: pace, kw: {lazy_split: true}},
+           {id: pace_ab, policy: pace, kw: {fs_z: 3.0, point_loads: true}},
+           {id: pace_abc, policy: pace, kw: {fs_z: 3.0, point_loads: true, per_record: true, n_min: 100}},
+           {id: pace_c, policy: pace, kw: {per_record: true, n_min: 100}}]
+P: [8, 16, 32]
+eval: {load: 0.75, load_ref: p95, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}
+seeds: [1]

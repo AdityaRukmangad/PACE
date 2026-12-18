@@ -1,0 +1,18 @@
+name: e1_real_24h_w2
+notes: >
+  EVALUATION of the low-rate revision: hours 12-24 of the 24 h W2 replay (warm-up 11.5-12 h,
+  not scored), parameters frozen on hours 0-12. Capacity sized for the 95th-percentile window.
+  The cost-proxy run weights keys by mean comment length (a PROXY, not measured work).
+workloads:
+  - {kind: file, path: data/epochs/w2_24h_wiki_e10s.parquet, epoch_s: 10, from_s: 41400, to_s: 86400}
+  - {kind: file, path: data/epochs/w2_24h_wiki_title_e10s.parquet, epoch_s: 10, from_s: 41400, to_s: 86400}
+  - {kind: file, path: data/epochs/w2_24h_wiki_e10s.parquet, epoch_s: 10, from_s: 41400, to_s: 86400, cost: keystats, cost_col: text_len_mean}
+policies: [hash, salting, local_global, shuffle, pkg, dchoices, wchoices, checkco, pace,
+           {id: pace_lazy, policy: pace, kw: {lazy_split: true}},
+           {id: pace_ab, policy: pace, kw: {fs_z: 3.0, point_loads: true}},
+           {id: pace_abc, policy: pace, kw: {fs_z: 3.0, point_loads: true, per_record: true, n_min: 100}},
+           {id: pace_c, policy: pace, kw: {per_record: true, n_min: 100}}]
+P: [8, 16, 32]
+eval: {load: 0.75, load_ref: p95, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}
+seeds: [1, 2, 3]
