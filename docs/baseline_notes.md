@@ -18,3 +18,8 @@ Per baseline: paper section followed, published behaviour reproduced (test name)
 
 ## Observations to check against the CheckCo paper
 - Our CheckCo packs last epoch's top-K keys by LPT **on top of last epoch's cold (hashed) loads**. On flat distributions at high P (W4 s = 0.8, P = 32) the cold loads are re-drawn every epoch, so this compensates for noise that does not recur: λ_cost ≈ 1.36 and SLO attainment ≈ 0.01 (PACE ≈ 1.10 / 0.94). If the original ignores cold loads or smooths counts, this result does not transfer; the paper flags it as a property of our reimplementation.
+
+## D-Choices* collapse at s ≥ 1.2, P ≥ 16 (observed in E2/E3)
+- Observation: SLO attainment ≈ 0 at s = 1.2, P = 16 (λ_count ≈ 1.7), d_median = 3.
+- Cause: `_HeadPolicy` estimates head frequencies from cumulative counts since the start. With the hot set reshuffled every 30 min, the current hot key's cumulative share lags its true share (0.196 at s = 1.2), so the estimator returns d = 3 while d ≥ ⌈0.196·16⌉ = 4 is needed, and hash collisions among the d choices lower the effective d further.
+- Not fixed: a decayed or windowed frequency estimate would be a change to the baseline made after seeing results. The paper reports D-Choices* as provisional with this caveat; W-Choices* (all workers for head keys) does not depend on d and is the stronger representative of the family.

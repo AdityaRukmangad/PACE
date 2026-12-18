@@ -1,0 +1,30 @@
+\subsection{Skew, scale and the regime map (E2, E3; RQ1, RQ4, RQ5)}\label{sec:e2e3}
+The grid crosses Zipf exponents $s\in\{\NumGridSkews\}$ with $P\in\{\NumGridPs\}$ (W4 synthetic, hot set reshuffled every 30\,min, three seeds, \NumGridCells{} cells). Figs.~\ref{fig:e2} and~\ref{fig:e3} show two slices, Fig.~\ref{fig:regime} the whole grid; the full table with intervals is in the repository (\texttt{analysis/tables/e2e3\_summary.md}).
+
+\textbf{What Flink ships.} Hash partitioning and static salting meet the SLO in almost no epoch once $s\ge1$ or $P\ge16$ (grid means \NumGridHashSlo{} and \NumGridSaltingSlo{}): at load 0.75 a worker with imbalance above $1/0.75$ is unstable and its backlog grows through the run. Round-robin (B3) and local-global aggregation (B2) attain $\ge0.96$ almost everywhere. B3 pays with \NumGridShuffleFan{} extra partials per window on average (every key on every worker); B2's attainment is an upper bound, because the simulator does not charge the combiners at the sources (\S\ref{sec:threats}).
+
+\textbf{SLO attainment.} Over the grid PACE attains \NumGridPaceSlo{} on average, against \NumGridWchoicesSlo{} for W-Choices*, \NumGridCheckcoSlo{} for CheckCo*, \NumGridPkgSlo{} for PKG and \NumGridDchoicesSlo{} for D-Choices*. Paired over (cell, seed), PACE is ahead of CheckCo* in \NumGridVsCheckcoWins{} of \NumGridVsCheckcoN{} pairs (mean difference \NumGridVsCheckcoDiff{}, Holm-adjusted $p\,\NumGridVsCheckcoP{}$) and of PKG in \NumGridVsPkgWins{} (\NumGridVsPkgDiff{}); against W-Choices* the difference is not significant (\NumGridVsWchoicesWins{} wins, \NumGridVsWchoicesLosses{} losses, $p=\NumGridVsWchoicesP{}$). PACE meets the 0.9 target in \NumGridMeetsPace{} of \NumGridCells{} cells; it misses it at \NumGridPaceMiss{}. Against the best key-splitting baseline in each cell (Fig.~\ref{fig:regime}a) PACE is ahead in \NumGridGapAhead{} cells and behind in \NumGridGapBehind{}, by between \NumGridGapMin{} and \NumGridGapMax{}; it is behind D-Choices*/W-Choices* at low skew and at $P=64$, and ahead at $s\ge1.2$ with $P\le32$ and at $s=1$ with $P\ge32$.
+
+\textbf{What the attainment costs (RQ4).} The baselines reach their attainment very differently. PKG and D-Choices* send every key to two or more workers and add \NumGridPkgFan{} and \NumGridDchoicesFan{} extra partials per window on average; W-Choices* adds \NumGridWchoicesFan{}. PACE adds \NumGridPaceFan{}, about \NumGridFanRatioPkg{} of PKG's. Restricted to the cells where both meet the 0.9 target, PACE's fan-out is \NumGridGthreePkg{} of PKG's (\NumGridBothMeetPkg{} cells), \NumGridGthreeDchoices{} of D-Choices*' (\NumGridBothMeetDchoices{}) and \NumGridGthreeWchoices{} of W-Choices*' (\NumGridBothMeetWchoices{}). CheckCo* is the opposite case: it splits only keys larger than a worker's mean load and adds \NumGridCheckcoFan{} extra partials on average, so where both meet the target PACE uses \NumGridGthreeCheckco{} CheckCo*'s fan-out (\NumGridBothMeetCheckco{} cells). Panel (b) of Fig.~\ref{fig:regime} names the policy with the fewest extra partials among those meeting the target: CheckCo* in \NumGridCheapestCheckco{} cells (all at $P\le16$), PACE in \NumGridCheapestPace{} (moderate skew, $P\in\{16,32\}$), round-robin in \NumGridCheapestShuffle{} (high skew and high $P$, where no key-splitting policy meets the target) and D-Choices* in \NumGridCheapestDchoices{}.
+
+\textbf{Where the baselines fail.} PKG fails once the hottest key needs more than two workers ($s\ge1.2$ at $P\ge8$, $s=1$ at $P\ge32$; Fig.~\ref{fig:e3}a). D-Choices* fails in the same region, which we attribute to our provisional reimplementation: it estimates head frequencies from cumulative counts, which lag the reshuffled hot set and give too few choices (\texttt{docs/baseline\_notes.md}). CheckCo* collapses at low skew and high parallelism ($s\le1$, $P\ge32$; attainment near 0) because it places all keys by last epoch's counts, which at that scale are too noisy for the many medium-sized keys; PACE, which cuts the tracked keys into small pieces, does not show this failure. Whether the published CheckCo shares this failure we cannot tell from the summary we implemented.
+
+\textbf{PACE-lazy.} Starting from the lower bound $\lceil\ell^+_k/C\rceil$ cuts PACE's fan-out to \NumGridPaceLazyFan{} extra partials on average, close to CheckCo*, but attainment falls to \NumGridPaceLazySlo{} (target met in \NumGridMeetsPaceLazy{} cells). The failure is in the planner, and we reproduced it offline: when the per-key upper quantiles $\ell^+_k$ add up to more than $PC$ (as they do with many small tracked keys), unsplit keys cannot all be placed under the cap, repair stops at the first split that does not lower the maximum, and the plan is marked \textsc{short} with an imbalance the cap was meant to prevent. The specification's conservative rule cuts keys into pieces of at most $g$ and list-schedules them, which absorbs the same over-statement. A fallback from lazy to the $g$ rule when the lazy plan is short would likely fix this, but we found the failure on evaluation data and leave the variant as run.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/e2_skew_w4synthetic.pdf}
+\caption{E2 skew sweep at $P=16$, W4 synthetic (hot set reshuffled every 30\,min; mean and 95\,\% interval over three seeds). (c) omits hash and salting, which add no partials.}\label{fig:e2}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/e3_scaling_w4synthetic.pdf}
+\caption{E3 scaling at $s=1.2$, W4 synthetic.}\label{fig:e3}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/e2e3_regime_map_w4synthetic.pdf}
+\caption{RQ5 regime map, W4 synthetic. (a) PACE's SLO attainment minus the best key-splitting baseline (PKG, D-/W-Choices*, CheckCo*, hash, salting) per cell; the name is that baseline. (b) Among all policies except B2, the one with the fewest extra partials per window that meets attainment $\ge0.9$.}\label{fig:regime}
+\end{figure*}

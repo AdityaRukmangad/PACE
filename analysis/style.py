@@ -19,6 +19,7 @@ GRID = "#e6e6e6"
 
 POLICY_STYLE = {  # policy id -> (label, colour, marker)
     "pace": ("PACE", SLOTS[0], "o"),
+    "pace_lazy": ("PACE-lazy", "#1757ac", "*"),  # same family as PACE, told apart by dash+marker
     "checkco": ("CheckCo*", SLOTS[1], "s"),
     "pkg": ("PKG", SLOTS[2], "^"),
     "dchoices": ("D-Choices*", SLOTS[3], "v"),
@@ -29,11 +30,15 @@ POLICY_STYLE = {  # policy id -> (label, colour, marker)
     "salting": ("Static salting (B4)", GREY, ">"),
 }
 ABLATION_ORDER = ["pace", "pace_f", "pace_c", "pace_s"]
-ABLATION_LABEL = {"pace": "PACE (full)", "pace_f": "A1 PACE-F", "pace_c": "A2 PACE-C",
-                  "pace_s": "A3 PACE-S", "pace_noq": "no quantile margin",
+ABLATION_LABEL = {"pace": "PACE (full)", "pace_f": "A1 forecast, counts, fixed ε",
+                  "pace_c": "A2 reactive, cost, fixed ε",
+                  "pace_s": "A3 reactive, counts, SLO cap", "pace_noq": "no quantile margin",
                   "pace_nofb": "no SLO feedback", "pace_nosticky": "no stickiness",
                   "pace_nochurn": "no churn limit", "pace_exactcost": "exact cost table",
-                  "pace_noisycost": "cost noise 30 %"}  # fmt: skip
+                  "pace_noisycost": "cost noise 30 %",
+                  "pace_lazy": "PACE-lazy (s = ⌈ℓ/C⌉)"}  # fmt: skip
+
+LINESTYLE = {"pace_lazy": "--"}
 
 COL_W = 3.5  # IEEE single column, inches
 FULL_W = 7.16

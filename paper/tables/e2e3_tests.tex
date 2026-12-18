@@ -1,0 +1,16 @@
+% E2/E3: PACE vs each baseline, SLO attainment, paired over (s, P, seed); Wilcoxon signed-rank, Holm-adjusted; Cliff's δ.
+\begin{tabular}{lrrrrrrr}
+\toprule
+baseline & n & mean\_diff & wins & losses & p & cliffs\_delta & p\_holm \\
+\midrule
+checkco & 60 & 0.202 & 48 & 12 & 0 & 0.291 & 0 \\
+dchoices & 60 & 0.403 & 37 & 23 & 0 & 0.182 & 0 \\
+hash & 60 & 0.831 & 60 & 0 & 0 & 0.976 & 0 \\
+local\_global & 60 & -0.102 & 0 & 60 & 0 & -1 & 0 \\
+pace\_lazy & 60 & 0.209 & 55 & 4 & 0 & 0.578 & 0 \\
+pkg & 60 & 0.448 & 37 & 23 & 0 & 0.182 & 0 \\
+salting & 60 & 0.831 & 60 & 0 & 0 & 0.976 & 0 \\
+shuffle & 60 & -0.0852 & 1 & 56 & 0 & -0.976 & 0 \\
+wchoices & 60 & 0.0314 & 29 & 30 & 0.223 & 0.0381 & 0.223 \\
+\bottomrule
+\end{tabular}

@@ -20,6 +20,7 @@ from analysis.style import (
     COL_W,
     FULL_W,
     GREY,
+    LINESTYLE,
     SLOTS,
     TEXT2,
     setup,
@@ -30,13 +31,33 @@ RES = Path("experiments/results")
 FIG = Path("paper/figures")
 TAB_MD = Path("analysis/tables")
 TAB_TEX = Path("paper/tables")
-MAIN = ["pace", "checkco", "pkg", "dchoices", "shuffle", "hash", "local_global", "wchoices",
+MAIN = ["pace", "pace_lazy", "checkco", "pkg", "dchoices", "shuffle", "hash", "local_global", "wchoices",
         "salting"]  # fmt: skip
 
 
-def _load(name: str) -> pd.DataFrame | None:
+# Re-runs of PACE after the frozen controller/planner fixes (decisions P4-P7) replace the PACE
+# rows of an earlier sweep; the baselines' rows are unchanged (only the policy differs).
+SUPPLEMENTS = {"e2e3_regime": ["e2e3_regime_pace"]}
+
+
+def _read(name: str) -> pd.DataFrame | None:
     f = RES / name / "summary.parquet"
-    return pd.read_parquet(f) if f.exists() else None
+    if not f.exists():
+        return None
+    df = pd.read_parquet(f)
+    # the run id is <trace>__P<p>__<policy id>__s<seed>__<eval tag>; runs made before the
+    # runner fix carry the implementation name ("pace") in `policy` for every PACE variant
+    return df.assign(policy=df.run.str.split("__").str[2])
+
+
+def _load(name: str) -> pd.DataFrame | None:
+    df = _read(name)
+    for sup in SUPPLEMENTS.get(name, []):
+        s = _read(sup)
+        if df is None or s is None:
+            continue
+        df = pd.concat([df[~df.policy.isin(s.policy.unique())], s], ignore_index=True)
+    return df
 
 
 def _save(fig, stem: str):
@@ -54,6 +75,12 @@ def _agg(df, by, metric):
     return pd.DataFrame(rows, columns=[*by, "mean", "ci", "n"])
 
 
+def _splitting(df, pols):
+    """Policies that split at all (hash and salting add ~0 partials; they would sit at -inf)."""
+    f = df.groupby("policy").fanout_extra_mean.mean()
+    return [p for p in pols if f.get(p, 0) >= 0.01]
+
+
 def _lines(ax, df, x, metric, policies, logy=False, ylim=None):
     a = _agg(df, ["policy", x], metric)
     for pol in policies:
@@ -63,6 +90,7 @@ def _lines(ax, df, x, metric, policies, logy=False, ylim=None):
         lab, col, mk = style(pol)
         ax.errorbar(d[x], d["mean"], yerr=d["ci"].fillna(0), label=lab, color=col, marker=mk,
                     capsize=1.5, lw=1.2 if pol != "pace" else 1.8, ms=3.5,
+                    ls=LINESTYLE.get(pol, "-"),
                     zorder=3 if pol == "pace" else 2)  # fmt: skip
     if logy:
         ax.set_yscale("log")
@@ -139,15 +167,17 @@ def fig_e2e3():
     if df is None:
         return
     pols = [p for p in MAIN if p in df.policy.unique()]
-    fig, axs = plt.subplots(1, 3, figsize=(FULL_W, 2.2))
+    fig, axs = plt.subplots(1, 3, figsize=(FULL_W, 2.2), gridspec_kw={"wspace": 0.38})
     d16 = df[df.P == 16]
     _lines(axs[0], d16, "z_s", "slo_attainment", pols, ylim=(-0.03, 1.03))
     axs[0].set(xlabel="Zipf exponent s", ylabel="SLO attainment (epochs)",
                title="(a) P = 16")  # fmt: skip
-    _lines(axs[1], d16, "z_s", "lambda_cost_median", pols, logy=True)
+    _lines(axs[1], d16, "z_s", "lambda_cost_median", pols, logy=True, ylim=(0.8, None))
     axs[1].set(xlabel="Zipf exponent s", ylabel="median per-epoch λ (log)", title="(b) P = 16")
-    _lines(axs[2], d16, "z_s", "fanout_extra_mean", [p for p in pols if p != "hash"],
-           logy=True)  # fmt: skip
+    axs[1].set_yticks([1, 1.5, 2, 3, 4, 6], labels=["1", "1.5", "2", "3", "4", "6"])
+    axs[1].minorticks_off()
+    _lines(axs[2], d16, "z_s", "fanout_extra_mean", _splitting(d16, pols), logy=True,
+           ylim=(0.5, None))  # fmt: skip
     axs[2].set(xlabel="Zipf exponent s", ylabel="extra partials / window (log)",
                title="(c) P = 16")  # fmt: skip
     h, lab = axs[0].get_legend_handles_labels()
@@ -157,10 +187,11 @@ def fig_e2e3():
     _save(fig, "e2_skew_w4synthetic")
 
     s12 = df[df.z_s == 1.2]
-    fig, axs = plt.subplots(1, 2, figsize=(FULL_W * 0.7, 2.2))
+    fig, axs = plt.subplots(1, 2, figsize=(FULL_W * 0.7, 2.2), gridspec_kw={"wspace": 0.38})
     _lines(axs[0], s12, "P", "slo_attainment", pols, ylim=(-0.03, 1.03))
     axs[0].set(xscale="log", xlabel="parallelism P", ylabel="SLO attainment", title="(a) s = 1.2")
-    _lines(axs[1], s12, "P", "fanout_extra_mean", [p for p in pols if p != "hash"], logy=True)
+    _lines(axs[1], s12, "P", "fanout_extra_mean", _splitting(s12, pols), logy=True,
+           ylim=(0.5, None))  # fmt: skip
     axs[1].set(xscale="log", xlabel="parallelism P", ylabel="extra partials / window (log)",
                title="(b) s = 1.2")  # fmt: skip
     for ax in axs:
@@ -171,33 +202,82 @@ def fig_e2e3():
     fig.suptitle("E3: scaling, W4 synthetic", x=0.01, ha="left", y=1.04, fontsize=7.5)
     _save(fig, "e3_scaling_w4synthetic")
 
-    # regime map: PACE SLO attainment minus the best other policy, per (s, P)
-    a = df.groupby(["z_s", "P", "policy"]).slo_attainment.mean().unstack("policy")
-    others = a.drop(columns=["pace"])
-    gap = (a["pace"] - others.max(axis=1)).unstack("P")
-    best = others.idxmax(axis=1).unstack("P")
-    fig, ax = plt.subplots(figsize=(COL_W, 2.3))
-    lim = max(0.05, float(np.nanmax(np.abs(gap.to_numpy()))))
-    cmap = plt.get_cmap("RdBu")  # diverging, neutral midpoint at 0
-    im = ax.imshow(gap.to_numpy(), cmap=cmap, vmin=-lim, vmax=lim, aspect="auto",
-                   origin="lower")  # fmt: skip
-    ax.grid(False)
-    ax.set_xticks(range(gap.shape[1]), labels=[str(c) for c in gap.columns])
-    ax.set_yticks(range(gap.shape[0]), labels=[f"{r:g}" for r in gap.index])
-    ax.set(xlabel="parallelism P", ylabel="Zipf exponent s")
-    for i in range(gap.shape[0]):
-        for j in range(gap.shape[1]):
-            v = gap.iloc[i, j]
-            ax.text(j, i, f"{v:+.2f}\n{style(best.iloc[i, j])[0].split(' ')[0]}", ha="center",
-                    va="center", fontsize=5.2, color="white" if abs(v) > 0.6 * lim else "#191919")  # fmt: skip
-    cb = fig.colorbar(im, ax=ax, fraction=0.05, pad=0.02)
-    cb.set_label("PACE − best baseline\n(SLO attainment)", fontsize=6.5)
-    ax.set_title("RQ5 regime map, W4 synthetic (cell: gap, best baseline)", loc="left")
-    _save(fig, "e2e3_regime_map_w4synthetic")
+    regime_map(df)
     summary_table(df, ["z_s", "P"], "e2e3_summary", "E2/E3 (W4 synthetic): mean ± 95 % CI "
                   "over 3 seeds.")  # fmt: skip
     tests_table(df, "e2e3_tests", "E2/E3: PACE vs each baseline, SLO attainment, paired over "
                 "(s, P, seed); Wilcoxon signed-rank, Holm-adjusted; Cliff's δ.")  # fmt: skip
+
+
+# Policies excluded from "best baseline": B2 is an upper bound (source-side combiner cost is not
+# modelled, see docs/baseline_notes.md); PACE-lazy is our own variant.
+NOT_BASELINE = {"pace", "pace_lazy", "local_global"}
+# Panel (a) compares with key-splitting partitioners; round-robin (B3) attains >= 0.96 everywhere
+# at 10^3-10^4 extra partials per window and appears in panel (b) instead.
+NOT_SPLITTER = NOT_BASELINE | {"shuffle"}
+SLO_TARGET = 0.9  # attainment a practitioner would accept for the "cheapest policy" panel
+
+
+def _short(pol: str) -> str:
+    """Cell label: policy name without baseline tags; * marks provisional reimplementations."""
+    return style(pol)[0].split(" (")[0]
+
+
+def cheapest_meeting(a_slo: pd.DataFrame, a_fan: pd.DataFrame, target=SLO_TARGET):
+    """Per row: the policy with the fewest extra partials among those with attainment >= target."""
+    ok = a_slo >= target
+    fan = a_fan.where(ok)
+    return fan.idxmin(axis=1).where(ok.any(axis=1), "none")
+
+
+def regime_map(df):
+    """RQ5. (a) PACE SLO attainment minus the best baseline; (b) cheapest policy meeting the
+    attainment target (fewest extra partials), PACE variants included."""
+    a = df.groupby(["z_s", "P", "policy"]).slo_attainment.mean().unstack("policy")
+    f = df.groupby(["z_s", "P", "policy"]).fanout_extra_mean.mean().unstack("policy")
+    others = a.drop(columns=[c for c in a.columns if c in NOT_SPLITTER])
+    gap = (a["pace"] - others.max(axis=1)).unstack("P")
+    best = others.idxmax(axis=1).unstack("P")
+    cand = [c for c in a.columns if c != "local_global"]
+    win = cheapest_meeting(a[cand], f[cand]).unstack("P")
+    fig, axs = plt.subplots(1, 2, figsize=(FULL_W, 2.4), gridspec_kw={"wspace": 0.35})
+    ax = axs[0]
+    lim = max(0.05, float(np.nanmax(np.abs(gap.to_numpy()))))
+    im = ax.imshow(gap.to_numpy(), cmap=plt.get_cmap("RdBu"), vmin=-lim, vmax=lim,
+                   aspect="auto", origin="lower")  # fmt: skip
+    for i in range(gap.shape[0]):
+        for j in range(gap.shape[1]):
+            v = gap.iloc[i, j]
+            ax.text(j, i, f"{v:+.2f}\n{_short(best.iloc[i, j])}", ha="center",
+                    va="center", fontsize=5.2, color="white" if abs(v) > 0.6 * lim else "#191919")  # fmt: skip
+    cb = fig.colorbar(im, ax=ax, fraction=0.05, pad=0.02)
+    cb.set_label("PACE − best", fontsize=6.5)
+    ax.set_title("(a) attainment: PACE − best key-splitting baseline", loc="left")
+    ax = axs[1]
+    ax.imshow(np.zeros(win.shape), cmap="Greys", vmin=0, vmax=1, aspect="auto", origin="lower")
+    for i in range(win.shape[0]):
+        for j in range(win.shape[1]):
+            w = win.iloc[i, j]
+            lab, col, _ = style(w) if w != "none" else ("none", GREY, None)
+            ax.add_patch(plt.Rectangle((j - 0.46, i - 0.42), 0.92, 0.84, color=col, alpha=0.22,
+                                       lw=0))  # fmt: skip
+            ax.text(j, i, _short(w) if w != "none" else "none", ha="center", va="center",
+                    fontsize=5.4, color="#191919")  # fmt: skip
+    ax.set_title(f"(b) fewest extra partials with attainment ≥ {SLO_TARGET}", loc="left")
+    for ax in axs:
+        ax.grid(False)
+        ax.set_xticks(range(gap.shape[1]), labels=[str(c) for c in gap.columns])
+        ax.set_yticks(range(gap.shape[0]), labels=[f"{r:g}" for r in gap.index])
+        ax.set(xlabel="parallelism P")
+    axs[0].set_ylabel("Zipf exponent s")
+    fig.suptitle("RQ5 regime map, W4 synthetic (B2 excluded: upper bound; B3 only in (b))", x=0.01, ha="left",
+                 y=1.03, fontsize=7.5)  # fmt: skip
+    _save(fig, "e2e3_regime_map_w4synthetic")
+    out = pd.DataFrame({"gap": gap.stack(), "best_baseline": best.stack(),
+                        "cheapest_meeting": win.stack()}).reset_index()  # fmt: skip
+    _table(out, "e2e3_regime", f"RQ5 regime map (W4 synthetic): PACE attainment gap to the best "
+           f"baseline (B2 excluded) and the cheapest policy with attainment ≥ {SLO_TARGET}.")  # fmt: skip
+    return out
 
 
 # ------------------------------------------------------------------------------- E4 drift
@@ -208,15 +288,24 @@ def _regime_label(r):
     return f"{mode} {int(r['z_drift_period_s'] // 60)} min"
 
 
+HATCHES = ["////", "....", "xxxx", "\\\\"]
+
+
 def _bars(ax, df, group, metric, policies, labels=None):
     a = _agg(df, ["policy", group], metric)
     groups = list(dict.fromkeys(df[group]))
     width = 0.8 / len(policies)
     for i, pol in enumerate(policies):
         d = a[a.policy == pol].set_index(group).reindex(groups)
-        lab, col, _ = style(pol) if pol in MAIN else (labels.get(pol, pol), SLOTS[i % 8], None)
+        # PACE variants outside the main set: grey with a hatch each (palette stays <= 8 hues)
+        if pol in MAIN:
+            lab, col, _ = style(pol)
+            hatch = None
+        else:
+            lab, col, hatch = labels.get(pol, pol), "#d0d0d0", HATCHES[i % len(HATCHES)]
         ax.bar(np.arange(len(groups)) + (i - (len(policies) - 1) / 2) * width, d["mean"],
-               width * 0.9, yerr=d["ci"].fillna(0), color=col, label=lab,
+               width * 0.9, yerr=d["ci"].fillna(0), color=col, label=lab, hatch=hatch,
+               edgecolor="white" if hatch is None else TEXT2, linewidth=0.3,
                error_kw={"lw": 0.6, "capsize": 1})  # fmt: skip
     ax.set_xticks(range(len(groups)), labels=groups)
 
@@ -230,7 +319,7 @@ def fig_e4():
     d = pd.concat(frames, ignore_index=True)
     d["regime"] = d.apply(_regime_label, axis=1)
     pols = list(dict.fromkeys(d.policy))
-    lbl = {"pace_s": "A3 PACE-S (reactive)", "pace_f": "A1 PACE-F", "pace_noq": "PACE, no margin"}
+    lbl = ABLATION_LABEL
     fig, ax = plt.subplots(figsize=(FULL_W, 2.0))
     _bars(ax, d, "regime", "slo_attainment", pols, lbl)
     ax.set(ylabel="SLO attainment", ylim=(0, 1.05))
@@ -278,7 +367,7 @@ def fig_e6():
         return
     loads = sorted(df.ev_load.unique())
     fig, axs = plt.subplots(1, len(loads), figsize=(FULL_W, 2.2), sharey=True)
-    hi = ["pace", "checkco", "pkg"]  # all-pairs cap: three coloured series, the rest grey
+    hi = ["pace", "pace_lazy", "checkco"]  # three coloured series, the rest grey
     for ax, ld in zip(np.atleast_1d(axs), loads, strict=True):
         g = df[df.ev_load == ld].groupby(["policy", "ev_slo_factor"])[
             ["fanout_extra_mean", "slo_attainment"]].mean().reset_index()  # fmt: skip
@@ -305,21 +394,25 @@ def fig_e6():
 
 # ------------------------------------------------------------------------- E7 / E10 bars
 def _hbars(df, stem, title, label_of):
-    a = _agg(df, ["policy"], "slo_attainment").set_index("policy")
-    f = _agg(df, ["policy"], "fanout_extra_mean").set_index("policy")
+    """Mean over seeds as bars, each seed as a dot (with 2-3 seeds a t-interval is uninformative)."""
     order = list(dict.fromkeys(df.policy))
     fig, axs = plt.subplots(1, 2, figsize=(FULL_W * 0.75, 0.25 * len(order) + 0.6), sharey=True)
     y = np.arange(len(order))[::-1]
-    for ax, t, xl in ((axs[0], a, "SLO attainment"), (axs[1], f, "extra partials / window")):
-        ax.barh(y, t.loc[order, "mean"], xerr=t.loc[order, "ci"].fillna(0), height=0.7,
-                color=[SLOTS[0] if o == "pace" else GREY for o in order],
-                error_kw={"lw": 0.6, "capsize": 1})  # fmt: skip
-        ax.set_xlabel(xl)
+    for ax, col, xl in ((axs[0], "slo_attainment", "SLO attainment"),
+                        (axs[1], "fanout_extra_mean", "extra partials / window")):  # fmt: skip
+        mean = df.groupby("policy")[col].mean()
+        ax.barh(y, mean.loc[order], height=0.7,
+                color=[style(o)[1] if o in ("pace", "pace_lazy") else GREY for o in order])  # fmt: skip
         for yi, o in zip(y, order, strict=True):
-            ax.text(t.loc[o, "mean"], yi, f" {t.loc[o, 'mean']:.3g}", va="center", fontsize=5.5,
-                    color=TEXT2)  # fmt: skip
+            v = df.loc[df.policy == o, col].to_numpy()
+            ax.scatter(v, np.full(v.size, yi), s=6, color=TEXT2, zorder=3, lw=0)
+            ax.text(max(mean.loc[o], v.max()), yi, f"  {mean.loc[o]:.3g}", va="center",
+                    fontsize=5.5, color=TEXT2)  # fmt: skip
+        ax.set_xlabel(xl)
+    axs[0].set_xlim(0, 1.12)
+    axs[1].set_xlim(0, None)
     axs[0].set_yticks(y, labels=[label_of(o) for o in order])
-    fig.suptitle(title, x=0.01, ha="left", y=1.02, fontsize=7.5)
+    fig.suptitle(title + "; bars: mean, dots: seeds", x=0.01, ha="left", y=1.02, fontsize=7.5)
     _save(fig, stem)
 
 
@@ -341,7 +434,8 @@ def fig_e10():
         return
     _hbars(df, "e10_sensitivity_w4synthetic",
            "E10: sensitivity of PACE (W4 synthetic, cost CV 1, P = 16)",
-           lambda o: "defaults (q 0.9, K 1000, g_min 0.1)" if o == "pace" else o)  # fmt: skip
+           lambda o: {"pace": "PACE defaults (q 0.9, K 1000, g_min 0.1)",
+                      "pace_lazy": "PACE-lazy"}.get(o, o))  # fmt: skip
     summary_table(df, [], "e10_summary", "E10 sensitivity (W4 synthetic): mean ± 95 % CI.")
 
 

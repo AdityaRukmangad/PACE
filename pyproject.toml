@@ -42,6 +42,7 @@ select = ["E", "F", "W", "I", "B", "UP", "NPY"]
 [tool.ruff.lint.per-file-ignores]
 # plotting calls kept on one line with "fmt: skip" for readability
 "analysis/figures.py" = ["E501"]
+"analysis/numbers.py" = ["E501"]
 
 [tool.black]
 line-length = 100

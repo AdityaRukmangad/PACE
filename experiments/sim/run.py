@@ -96,7 +96,8 @@ def _task(args) -> list[dict]:
         rows.append({"run": run_id, "workload": ec.name, "synthetic": ec.synthetic, "P": p,
                      "policy": spec["id"], "seed": seed, **desc,
                      **{f"ev_{k}": v for k, v in dataclasses.asdict(ecfg).items()},
-                     **s, "wall_s": time.time() - t0})  # fmt: skip
+                     **{k: v for k, v in s.items() if k != "policy"},
+                     "policy_impl": s["policy"], "wall_s": time.time() - t0})  # fmt: skip
     return rows
 
 
