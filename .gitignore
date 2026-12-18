@@ -1,0 +1,26 @@
+# Data and results never go into git (CLAUDE.md rule 8)
+data/
+experiments/results/
+*.parquet
+*.jsonl.gz
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+# Java
+target/
+*.class
+.idea/
+*.iml
+# LaTeX
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.pdf
+paper/*.bbl
+paper/*.blg
+# OS
+.DS_Store
