@@ -1,0 +1,39 @@
+% Fresh-data evaluation of the frozen PACE-2. Numbers from paper/numbers.tex (analysis/numbers.py -> analysis/fresh.py).
+\subsection{Fresh-data evaluation of PACE-2}\label{sec:fresh}
+After freezing PACE-2 (\S\ref{sec:pace2}), we evaluated it, PACE and every baseline on data that no design or tuning step had used:
+\begin{itemize}
+\item W4 synthetic: the regime grid with new seeds 4--5;
+\item W2: a 24\,h Wikimedia replay of a different day, scored after 30\,min warm-up at $P\in\{8,16,32\}$, three seeds, with and without the comment-length cost proxy, and keyed by wiki and by title;
+\item W3: a fresh Bluesky like replay;
+\item W1: taxi days 36--42, never used before.
+\end{itemize}
+Capacity on the real traces was sized for the 95th-percentile window, as in \S\ref{sec:e1day}. The scoring rule was written down before any fresh run. Each (workload, $P$) cell is won by the policy with the fewest extra partials among those that reach attainment 0.9; if none does, the highest attainment wins. Local-global (B2) is excluded as an upper bound.
+
+Table~\ref{tab:fresh} gives the tally over \FreshCells{} cells.
+\begin{itemize}
+\item PACE-2 wins \FreshPaceTwoWins{} cells and reaches attainment 0.9 in \FreshPaceTwoMet{}.
+\item The runner-up is \FreshRunnerUp{} with \FreshRunnerUpWins{} wins.
+\item PACE-2 is the most frequent winner, but it does not win a majority of cells.
+\end{itemize}
+The wins split cleanly by regime:
+\begin{itemize}
+\item W4, $P\ge16$: PACE-2 wins \FreshWfourBigPaceTwo{} cells.
+\item W4, $P\le8$: CheckCo* wins \FreshWfourSmallCheckco{}, almost always with no split at all.
+\item W2: PACE-2 wins \FreshWtwoPaceTwoWins{} of \FreshWtwoCells{} cells and is the only splitting policy that reaches 0.9 in every one.
+\item W3 control: CheckCo* wins all \FreshWthreeCells{} cells. Skew is low and no split is needed, and PACE-2's escalation still adds a few hundredths of a partial per window.
+\item W1: PACE-2 wins \FreshWonePaceTwoWinsAny{} of \FreshWoneCells{} cells; PACE-lazy wins the others with no extra partials.
+\end{itemize}
+
+Paired over the cells (Wilcoxon signed-rank on cell means):
+\begin{itemize}
+\item vs.\ PACE: PACE-2 attains more, median difference \FreshVsPaceAttDiff{} ($p=\FreshVsPaceP$), with a median \FreshVsPaceFanRatio{} of PACE's partials.
+\item vs.\ CheckCo*: it attains more, \FreshVsCheckcoAttDiff{} ($p=\FreshVsCheckcoP$), at \FreshVsCheckcoFanRatio{} its partials.
+\item vs.\ W-Choices*: attainment is statistically indistinguishable (\FreshVsWchoicesAttDiff{}, $p=\FreshVsWchoicesP$), at a median \FreshVsWchoicesFanRatio{} of its partials.
+\end{itemize}
+Mean attainment across all cells is \FreshPaceTwoAttMean{} for PACE-2. Among the other policies only round-robin (\FreshShuffleAttMean{}) is higher, at \FreshShuffleFan{} extra partials per window against PACE-2's \FreshPaceTwoFan{}. PACE-2's worst cell is \FreshPaceTwoAttMin{}. CheckCo*'s worst is \FreshCheckcoAttMin{} and W-Choices*'s is \FreshWchoicesAttMin{}.
+
+\begin{table}[t]
+\caption{Fresh-data scoring of the frozen PACE-2 over \FreshCells{} (workload, $P$) cells (W4 synthetic, W1, W2, W3). Wins: pre-registered rule (fewest extra partials among policies with attainment $\ge0.9$). Pareto: cells where the policy is not dominated on (attainment, partials). Met: cells with attainment $\ge0.9$. Local-global (B2) excluded.}\label{tab:fresh}
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\input{tables/fresh_tally}
+\end{table}

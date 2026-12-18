@@ -169,6 +169,62 @@ def grid_regime(m: Macros, df: pd.DataFrame):
         m.add("NumGridPaceLazyMiss", "; ".join(f"$s={s:g}$, $P={p}$" for s, p in bad) or "none")
 
 
+def fresh(m: Macros):
+    """Fresh-data tallies for the frozen PACE-2 (pre-registered rule, analysis/fresh.py)."""
+    from analysis import fresh as fr
+
+    mm = fr.load()
+    if mm is None:
+        return
+    w = fr.winners(mm)
+    keep = w.set_index(["exp", "cell", "P"]).index
+    mm = mm[mm.set_index(["exp", "cell", "P"]).index.isin(keep)]
+    t = fr.tally(w, mm)
+    fr.write_tables(w, t, len(w))
+    m.add("FreshCells", str(len(w)))
+    for pol, r in t.iterrows():
+        c = camel(pol)
+        m.add(f"Fresh{c}Wins", str(int(r.wins)))
+        m.add(f"Fresh{c}Pareto", str(int(r.pareto)))
+        m.add(f"Fresh{c}Met", str(int(r.met)))
+        m.add(f"Fresh{c}AttMean", f"{r.att_mean:.2f}", r.att_mean)
+        m.add(f"Fresh{c}AttMin", f"{r.att_min:.2f}", r.att_min)
+        m.add(f"Fresh{c}Fan", f"{r.fan_mean:.3g}", r.fan_mean)
+    others = t.drop(index="pace2", errors="ignore").wins
+    m.add("FreshRunnerUp", fr.style(others.idxmax())[0])
+    m.add("FreshRunnerUpWins", str(int(others.max())))
+    tags = {"W2 wiki": "Wtwo", "W3 likes": "Wthree", "W4 (synthetic)": "Wfour", "W1 taxi": "Wone"}
+    for exp, g in w.groupby("exp"):
+        tg = tags[exp]
+        m.add(f"Fresh{tg}Cells", str(len(g)))
+        vc = g.winner.value_counts()
+        for pol, n in vc.items():
+            m.add(f"Fresh{tg}{camel(pol)}Wins", str(int(n)))
+        m.add(f"Fresh{tg}PaceTwoWinsAny", str(int(vc.get("pace2", 0))))
+        m.add(f"Fresh{tg}CheckcoWinsAny", str(int(vc.get("checkco", 0))))
+        m.add(f"Fresh{tg}PaceTwoMet", str(int((g.pace2_att >= fr.TARGET).sum())))
+    w4 = w[w.exp == "W4 (synthetic)"]
+    if len(w4):
+        big = w4[w4.P >= 16]
+        m.add("FreshWfourBigPaceTwo", f"{int((big.winner == 'pace2').sum())} of {len(big)}")
+        small = w4[w4.P <= 8]
+        m.add("FreshWfourSmallCheckco", f"{int((small.winner == 'checkco').sum())} of {len(small)}")
+    # paired test PACE-2 vs PACE (attainment, cell means), and vs each splitter
+    from scipy.stats import wilcoxon
+
+    piv = mm.pivot_table(index=["exp", "cell", "P"], columns="policy", values="att")
+    fan = mm.pivot_table(index=["exp", "cell", "P"], columns="policy", values="fan")
+    for b in ["pace", "checkco", "wchoices", "dchoices"]:
+        if b in piv and "pace2" in piv:
+            d = (piv.pace2 - piv[b]).dropna()
+            pv = wilcoxon(d).pvalue if (d != 0).any() else 1.0
+            m.add(f"FreshVs{camel(b)}AttDiff", f"{d.median():+.2f}", d.median())
+            m.add(f"FreshVs{camel(b)}P", f"{pv:.1g}", pv)
+            m.add(f"FreshVs{camel(b)}Better", str(int((d > 0).sum())))
+            fr_ = (fan.pace2 / fan[b].replace(0, np.nan)).dropna()
+            m.add(f"FreshVs{camel(b)}FanRatio", ratio(float(fr_.median())), float(fr_.median()))
+
+
 def main():
     m = Macros()
     e0(m)
@@ -228,6 +284,7 @@ def main():
             m.add("GtwoRatio", f"{r[0]['ratio']:.2f}", r[0]["ratio"])
             if len(r) > 1:
                 m.add("GtwoRatioCoarse", f"{r[1]['ratio']:.2f}", r[1]["ratio"])
+    fresh(m)
     m.add("NumSeeds", "3")
     m.write()
     print(f"{len(m.tex)} macros -> {OUT_TEX}")

@@ -81,3 +81,10 @@ Each row: ID, question, answer, date, who decided. Defaults in TASKS.md apply un
   - round 5 `tune_v6_*`: lazy with fallback at β 0.9 / 1.0: attainment 0.89 / 0.82 on W4: rejected.
 - Amendment to the selection rule (on tuning data, before any evaluation run): the pre-set rule (most cells ≥ 0.9, then mean attainment) ignores the paper's objective and picks the variant with twice the partials. Amended to the evaluation objective: fewest mean extra partials among configurations whose worst tuning cell attains ≥ 0.92 (0.02 margin for seed variation).
 - FROZEN, PACE-2: per_record (C, n_min 100), drain 1.0 (D), escalate 1.0 (E), balance (LPT placement), pooled_margin (M), slo_setpoint 0.9, g rule. Tuning: W4 0.955 att / 33.0 partials (PACE 0.906 / 82.3; CheckCo* 0.731 / 5.0); W2 0.970 / 32.6 (PACE 0.889 / 43.8).
+
+## Fresh-data evaluation of the frozen PACE-2 (2026-12-18)
+- Scored with the rule fixed before the runs (analysis/fresh.py; tables analysis/tables/fresh_tally.md, fresh_cells.md).
+- W2 fresh day: PACE-2 wins 5 of 9 cells and meets 0.9 in all 9. D-Choices* wins 2 and CheckCo* and PACE-lazy 1 each.
+- W3 fresh control: CheckCo* wins all 3 cells (no split needed). PACE-2 misses 0.9 at P = 32 (0.89).
+- W4 fresh seeds 4-5: PACE-2 wins 11 of the 12 cells with P ≥ 16. CheckCo* wins all 8 cells with P ≤ 8, plus s = 0.8 at P = 16.
+- Outcome: PACE-2 has the most wins (a plurality), not a majority. This is reported as such; the rule is not changed after the fact.
