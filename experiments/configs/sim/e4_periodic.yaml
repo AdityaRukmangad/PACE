@@ -15,6 +15,7 @@ policies:
   - pace_s
   - pace_f
   - pace
+  - {id: pace_lazy, policy: pace, kw: {lazy_split: true}}
   - {id: pace_noq, policy: pace, kw: {quantile: false}}
 P: [16]
 seeds: [1, 2, 3]

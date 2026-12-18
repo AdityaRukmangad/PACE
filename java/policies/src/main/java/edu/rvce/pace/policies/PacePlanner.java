@@ -63,7 +63,8 @@ public final class PacePlanner {
     Map<String, Integer> s = new HashMap<>();
     for (Map.Entry<String, Double> e : loads.entrySet()) {
       double v = e.getValue();
-      s.put(e.getKey(), v > 0 ? Math.min(p, Math.max(1, (int) Math.ceil(v / g))) : 1);
+      double unit = params.lazy() ? c : g;
+      s.put(e.getKey(), v > 0 ? Math.min(p, Math.max(1, (int) Math.ceil(v / unit))) : 1);
     }
     List<String> order = new ArrayList<>(loads.keySet());
     order.sort(
@@ -91,6 +92,25 @@ public final class PacePlanner {
       if (st.rho[top] <= c + EPS) {
         finished = true;
         break;
+      }
+      // a move costs no fan-out: move the largest unsplit key on the top worker that fits
+      int low = argmin(st.rho);
+      String mv = null;
+      for (Map.Entry<String, List<Integer>> e : st.holders.entrySet()) {
+        String k = e.getKey();
+        List<Integer> ws = e.getValue();
+        if (ws.size() != 1 || ws.get(0) != top || st.rho[low] + loads.get(k) > c) {
+          continue;
+        }
+        if (mv == null || keyBefore(k, mv, loads)) {
+          mv = k;
+        }
+      }
+      if (mv != null) {
+        st.unplace(mv);
+        st.holders.put(mv, List.of(low));
+        st.rho[low] += loads.get(mv);
+        continue;
       }
       String best = null;
       for (Map.Entry<String, List<Integer>> e : st.holders.entrySet()) {
@@ -170,6 +190,30 @@ public final class PacePlanner {
       return cmp > 0;
     }
     return a.compareTo(b) > 0;
+  }
+
+  /** Python: max(movable, key=(load, -hash, k)) — true if a ranks above b. */
+  private static boolean keyBefore(String a, String b, Map<String, Double> loads) {
+    int cmp = Double.compare(loads.get(a), loads.get(b));
+    if (cmp != 0) {
+      return cmp > 0;
+    }
+    cmp = Integer.compare(-a.hashCode(), -b.hashCode());
+    if (cmp != 0) {
+      return cmp > 0;
+    }
+    return a.compareTo(b) > 0;
+  }
+
+  /** First index of the minimum (Python: min(range(p), key=(rho[i], i))). */
+  private static int argmin(double[] x) {
+    int best = 0;
+    for (int i = 1; i < x.length; i++) {
+      if (x[i] < x[best]) {
+        best = i;
+      }
+    }
+    return best;
   }
 
   /** First index of the maximum (Python: max(range(p), key=(rho[i], -i))). */

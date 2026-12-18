@@ -83,3 +83,20 @@ def test_churn_limit_only_restricts_merge_back():
         frozen = plan(shrunk, cold, p, cap, a, hw, PlannerParams(chi=0.0))
         assert frozen.fanout_extra >= free.fanout_extra
         assert max(frozen.pred_loads) <= cap + 1e-9
+
+
+def test_lazy_split_uses_fewest_pieces_and_repair_keeps_the_cap():
+    for seed in range(20):
+        loads, cold, p, cap, hw = case(seed)
+        g_rule = plan(loads, cold, p, cap, None, hw)
+        lazy = plan(loads, cold, p, cap, None, hw, PlannerParams(lazy=True))
+        assert lazy.fanout_extra <= g_rule.fanout_extra
+        if not lazy.short:
+            assert max(lazy.pred_loads) <= cap + 1e-9
+
+
+def test_repair_moves_unsplit_keys_before_splitting():
+    # worker 0 holds two unsplit keys and is over the cap; moving one fixes it with no split
+    pl = plan({"a": 0.5, "b": 0.45}, [0.1, 0.0], 2, 1.0, None, {"a": 0, "b": 0},
+              PlannerParams(lazy=True))  # fmt: skip
+    assert pl.fanout_extra == 0 and max(pl.pred_loads) <= 1.0

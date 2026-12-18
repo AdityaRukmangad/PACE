@@ -6,7 +6,16 @@ workloads:
   - kind: w4
     zipf: {s: 1.1, n_keys: 100000, rate: 2000, duration_s: 5400, drift_period_s: 1800, drift_mode: shuffle, cost_cv: [0.0, 0.5, 1.0, 2.0]}
     epoch_s: 10
-policies: [hash, shuffle, pkg, dchoices, checkco, pace_s, pace_c, pace]
+policies:
+  - hash
+  - shuffle
+  - pkg
+  - dchoices
+  - checkco
+  - pace_s
+  - pace_c
+  - pace
+  - {id: pace_lazy, policy: pace, kw: {lazy_split: true}}
 P: [16]
 seeds: [1, 2, 3]
 eval: {load: 0.75, slo_factor: 5, eval_from_s: 1800}

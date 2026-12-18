@@ -43,5 +43,16 @@ def test_controller_tightens_on_violation_and_relaxes_when_slack():
     frozen = SloController(t_slo=10.0)
     frozen.update(1.0, 0.25, None, False)
     k = frozen.kappa
-    frozen.update(1.0, 0.25, 100.0, True)  # anti-windup
+    frozen.update(1.0, 0.25, 100.0, True)  # anti-windup: no decrease while saturated
     assert frozen.kappa == k
+    frozen.update(1.0, 0.25, 2.0, True)  # but leaving saturation is allowed
+    assert frozen.kappa > k
+
+
+def test_setpoint_below_one_keeps_headroom():
+    a, b = SloController(t_slo=10.0), SloController(t_slo=10.0, setpoint=0.8)
+    a.update(1.0, 0.25, None, False)
+    b.update(1.0, 0.25, None, False)
+    a.update(1.0, 0.25, 9.0, False)  # under T: a relaxes
+    b.update(1.0, 0.25, 9.0, False)  # over 0.8 T: b tightens
+    assert a.kappa > 1.0 > b.kappa

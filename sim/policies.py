@@ -388,6 +388,8 @@ class PaceConfig:
     eta: float = 0.05
     chi: float = 0.2
     t_slo: float | None = None  # seconds; set by the evaluator from the experiment
+    lazy_split: bool = False  # see PlannerParams.lazy
+    slo_setpoint: float = 0.8  # controller setpoint, fraction of T (frozen on the diagnostic trace)
     cost_noise: float = 0.0  # relative noise of the measured cost table (1/64 sampling)
 
 
@@ -415,11 +417,18 @@ class PacePolicy(Policy):
         self.cost_table = np.maximum(1e-9, ctx.cost * (1 + noise))
         self.key_pos = {k: i for i, k in enumerate(ctx.keys)}
         self.params = PlannerParams(
-            g_min=c.g_min, eta=c.eta if c.stickiness else 0.0, chi=c.chi if c.churn_limit else 1.0
+            g_min=c.g_min,
+            eta=c.eta if c.stickiness else 0.0,
+            chi=c.chi if c.churn_limit else 1.0,
+            lazy=c.lazy_split,
         )
         # without an SLO (latency not modelled) the SLO modes fall back to the fixed-ε cap
         use_slo = c.slo and c.t_slo is not None
-        self.ctrl = SloController(c.t_slo, feedback=c.feedback) if use_slo else None
+        self.ctrl = (
+            SloController(c.t_slo, feedback=c.feedback, setpoint=c.slo_setpoint)
+            if use_slo
+            else None
+        )
         self.prev: Plan | None = None
         self.table: dict[int, list[int]] = {}
         self.prev_cold = np.zeros(self.p)

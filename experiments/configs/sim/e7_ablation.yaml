@@ -7,6 +7,7 @@ workloads:
     epoch_s: 10
 policies:
   - pace
+  - {id: pace_lazy, policy: pace, kw: {lazy_split: true}}
   - pace_f
   - pace_c
   - pace_s

@@ -4,7 +4,8 @@ implementation with shared golden cases (tests/golden/planner_cases.json).
 Inputs: upper-forecast loads ℓ⁺ of the hot set H, cold load per worker b (vector), P, cap C,
 the previous plan, the hash worker of every hot key, and parameters (g_min, η, χ, δ).
 Output: for every hot key the ordered list of workers of its splits (s_k = len), plus metrics.
-Keys with s_k = 1 stay on their hash worker unless that worker would exceed C.
+Keys with s_k = 1 stay on their hash worker unless that worker would exceed C; repair moves
+unsplit keys off an overloaded worker before it splits anything (a move costs no fan-out).
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ class PlannerParams:
     eta: float = 0.05
     chi: float = 0.2
     delta: float = 0.05
+    lazy: bool = False  # s_k = ceil(ℓ/C) (Prop 2 lower bound) + repair, instead of ceil(ℓ/g)
 
 
 @dataclass
@@ -56,6 +58,7 @@ def plan(
     hash_worker: dict[str, int],
     params: PlannerParams = PlannerParams(),
     total: float | None = None,
+    repair: bool = True,
 ) -> Plan:
     """``total``: expected total load used for the feasibility test and g (default: Σℓ + Σb).
     PACE passes the point-forecast total: a sum of per-key upper quantiles over-states the total
@@ -67,7 +70,8 @@ def plan(
         cap = total / p * (1 + params.delta)
         at_risk = True
     g = max(cap - total / p, params.g_min * cap)
-    s = {k: min(p, max(1, math.ceil(v / g))) if v > 0 else 1 for k, v in loads.items()}
+    unit = cap if params.lazy else g
+    s = {k: min(p, max(1, math.ceil(v / unit))) if v > 0 else 1 for k, v in loads.items()}
     order = sorted(loads, key=lambda k: (-loads[k], _java_hash(k), k))
     rho = list(cold)
     holders: dict[str, list[int]] = {}
@@ -109,10 +113,20 @@ def plan(
     # or a split no longer lowers the maximum (the cold load alone exceeds the cap): the
     # last split is then undone and the plan is marked short (pred_lambda shows by how much).
     short = False
-    for _ in range(8 * p + len(loads)):
+    for _ in range((8 * p + len(loads)) if repair else 0):
         top = max(range(p), key=lambda i: (rho[i], -i))
         if rho[top] <= cap + 1e-12:
             break
+        # a move costs no fan-out: first move the largest unsplit key on the top worker that
+        # fits under the cap on the least-loaded worker
+        low = min(range(p), key=lambda i: (rho[i], i))
+        movable = [k for k, ws in holders.items() if ws == [top] and rho[low] + loads[k] <= cap]
+        if movable:
+            k = max(movable, key=lambda k: (loads[k], -_java_hash(k), k))
+            unplace_key(k)
+            holders[k] = [low]
+            rho[low] += loads[k]
+            continue
         cands = [k for k, ws in holders.items() if top in ws and s[k] < p]
         if not cands:
             short = True
@@ -131,7 +145,7 @@ def plan(
             short = True
             break
     else:
-        short = True
+        short = repair
 
     # step 8: merge-back under the churn limit
     budget = math.floor(params.chi * len(loads))

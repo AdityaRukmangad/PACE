@@ -2,8 +2,9 @@
 
 * Planner model (feedforward): M/G/1 waiting-time tail P(W > t) ≈ ρ·exp(−t/θ),
   θ = E[S](1 + C_s²) / (2(1 − ρ)), so p99(ρ) ≈ E[S] + θ·ln(100ρ). ``cap_for_slo`` inverts it.
-* SLO controller (feedback): κ ← clip(κ·exp(−γ·ln(p99_obs / T)), κ_min, κ_max), frozen when the
-  plan is infeasible (anti-windup); a new cap is applied only if it moves by more than 3 %.
+* SLO controller (feedback): κ ← clip(κ·exp(−γ·ln(p99_obs / T)), κ_min, κ_max); while the plan is
+  infeasible only increases are applied (anti-windup by conditional integration); a new cap is
+  applied only if it moves by more than 3 %.
 * Evaluation model (independent of the planner): an exact FIFO single-server queue per worker,
   simulated record by record with the Lindley recursion W_n = max(0, W_{n−1} + S_{n−1} − A_n),
   vectorised as W = R − min(0, cummin(R)) with R = cumsum(S_{n−1} − A_n). Backlog carries over
@@ -54,13 +55,19 @@ class SloController:
     cap_lo: float = 0.3
     cap_hi: float = 0.97
     hysteresis: float = 0.03
+    setpoint: float = 1.0  # control p99 towards setpoint·T (< 1 leaves headroom for attainment)
     feedback: bool = True
     cap: float | None = None
     history: list = field(default_factory=list)
 
     def update(self, es: float, scv: float, p99_obs: float | None, at_risk: bool) -> float:
-        if self.feedback and p99_obs is not None and p99_obs > 0 and not at_risk:
-            ratio = min(p99_obs / self.t_slo, 1e6)
+        if self.feedback and p99_obs is not None and p99_obs > 0:
+            ratio = min(p99_obs / (self.setpoint * self.t_slo), 1e6)
+            # anti-windup by conditional integration: while the plan is at risk (cap below the
+            # load, actuator saturated) a violation cannot be fixed by a lower cap, so only the
+            # update that leaves saturation (p99 below T: raise kappa) is applied
+            if at_risk and ratio > 1:
+                ratio = 1.0
             self.kappa = min(self.kappa_max, max(self.kappa_min,
                              self.kappa * math.exp(-self.gamma * math.log(ratio))))  # fmt: skip
         new = min(self.cap_hi, max(self.cap_lo, self.kappa * cap_for_slo(self.t_slo, es, scv)))

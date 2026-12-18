@@ -63,7 +63,8 @@ class PacePlannerGoldenTest {
                   Double.parseDouble(head[4]),
                   Double.parseDouble(head[5]),
                   Double.parseDouble(head[6]),
-                  Double.parseDouble(head[7]));
+                  Double.parseDouble(head[7]),
+                  head[9].equals("1"));
           Double total = head[8].equals("none") ? null : Double.parseDouble(head[8]);
           Plan prevPlan =
               prev.isEmpty() ? null : new Plan(prev, 0, false, false, new double[p]);
