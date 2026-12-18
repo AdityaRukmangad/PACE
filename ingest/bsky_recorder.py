@@ -115,19 +115,25 @@ async def record_async(
     max_events: int | None = None,
     open_timeout_s: float = 30.0,
     sleep: Callable[[float], object] = asyncio.sleep,
+    since_us: int | None = None,
+    until_us: int | None = None,
 ) -> int:
+    """Replay: with ``since_us`` (and no resume token) the subscription starts at that cursor;
+    recording stops at the first message with ``time_us >= until_us``."""
     from websockets.asyncio.client import connect
 
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     finalize_stale_parts(out_dir, PREFIX)
     state = ResumeState(out_dir / f"{PREFIX}.state.json", salt_fingerprint(salt))
-    cursor = int(state.token) if state.token else None
+    cursor = int(state.token) if state.token else since_us
     deadline = clock() + hours * 3600
     backoff = Backoff()
     n = 0
 
     def done() -> bool:
+        if until_us is not None and cursor is not None and cursor >= until_us:
+            return True
         return clock() >= deadline or (max_events is not None and n >= max_events)
 
     with RotatingJsonlWriter(out_dir, PREFIX, rotate_s=rotate_s, clock=clock) as out:
@@ -143,6 +149,8 @@ async def record_async(
                         msg = json.loads(raw)
                         if isinstance(msg.get("time_us"), int):
                             cursor = msg["time_us"]
+                        if done():
+                            break
                         rec = transform(msg, salt, int(clock() * 1000))
                         if rec is not None:
                             out.write(rec)
@@ -169,9 +177,19 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--hours", type=float, default=48.0)
     p.add_argument("--salt-file", type=Path)
     p.add_argument("--url", default=URL)
+    p.add_argument(
+        "--replay-last",
+        type=float,
+        metavar="H",
+        help="replay the last H hours (ending 10 min ago) from the Jetstream cursor",
+    )
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    n = asyncio.run(record_async(a.out, load_salt(a.salt_file), a.hours, url=a.url))
+    kw = {}
+    if a.replay_last:
+        until = int((time.time() - 600) * 1e6)
+        kw = dict(since_us=until - int(a.replay_last * 3600e6), until_us=until)
+    n = asyncio.run(record_async(a.out, load_salt(a.salt_file), a.hours, url=a.url, **kw))
     log.info("recorded %d events", n)
 
 

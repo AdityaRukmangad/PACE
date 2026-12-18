@@ -268,3 +268,48 @@ def test_bsky_record_reconnects_with_cursor(tmp_path):
     assert "cursor" not in paths[0] and "cursor=8000002" in paths[1]
     recs = _read_all(tmp_path)
     assert len(recs) == 5 and RAW_DID not in json.dumps(recs)
+
+
+def test_wiki_replay_starts_at_since_and_stops_at_until(tmp_path):
+    urls = []
+
+    def opener(url, ua, last_id, timeout):
+        urls.append(url)
+        for i in range(8):
+            yield from _sse(i, _change(i))
+
+    since = 1_797_570_000_000  # 2026-12-18T05:00:00Z
+    n = wiki.record(
+        tmp_path, "test@example.org", SALT, hours=1, clock=FakeClock(), sleep=lambda s: None,
+        stream_opener=opener, since_ms=since, until_ms=since + 4_000, past_until=3,
+    )  # fmt: skip
+    assert urls == [wiki.URL + "?since=2026-12-18T05:00:00Z"]
+    assert n == 4  # events at 0..3 s kept; 4, 5, 6 s dropped, the third ends the replay
+    recs = _read_all(tmp_path)
+    assert max(wiki.event_ms(r) for r in recs) < since + 4_000
+    assert wiki.event_ms({"dt": "2026-12-18T05:00:04.000Z"}) == since + 4_000
+
+
+def test_bsky_replay_starts_at_cursor_and_stops_at_until(tmp_path):
+    from websockets.asyncio.server import serve
+
+    paths = []
+
+    async def handler(ws):
+        paths.append(ws.request.path)
+        for i in range(10):
+            await ws.send(json.dumps(_like(50_000_000 + i * 1_000_000, f"r{i}")))
+        await ws.close()
+
+    async def run():
+        async with serve(handler, "127.0.0.1", 0) as srv:
+            port = srv.sockets[0].getsockname()[1]
+            return await bsky.record_async(
+                tmp_path, SALT, hours=1, url=f"ws://127.0.0.1:{port}/subscribe",
+                clock=FakeClock(), sleep=lambda s: asyncio.sleep(0),
+                since_us=50_000_000, until_us=54_000_000,
+            )  # fmt: skip
+
+    n = asyncio.run(run())
+    assert len(paths) == 1 and "cursor=48000000" in paths[0]  # 2 s rewind
+    assert n == 4

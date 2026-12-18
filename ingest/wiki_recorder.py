@@ -94,6 +94,21 @@ def open_stream(url: str, ua: str, last_id: str | None, timeout_s: float) -> Ite
             yield raw.decode("utf-8", errors="replace")
 
 
+def replay_url(url: str, since_ms: int) -> str:
+    ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(since_ms / 1000))
+    return f"{url}{'&' if '?' in url else '?'}since={ts}"
+
+
+def event_ms(rec: dict) -> int:
+    """Event time of a transformed record (meta.dt, ISO 8601) in ms; -1 when missing."""
+    dt = rec.get("dt")
+    if not dt:
+        return -1
+    from datetime import datetime
+
+    return int(datetime.fromisoformat(dt.replace("Z", "+00:00")).timestamp() * 1000)
+
+
 def transform(change: dict, salt: bytes, received_ms: int) -> dict | None:
     """Keep only the fields W2 needs; hash the user name. None for canary/irrelevant events."""
     meta = change.get("meta") or {}
@@ -130,8 +145,17 @@ def record(
     sleep: Callable[[float], None] = time.sleep,
     max_events: int | None = None,
     stream_opener: Callable[..., Iterator[str]] = open_stream,
+    since_ms: int | None = None,
+    until_ms: int | None = None,
+    past_until: int = 3000,
 ) -> int:
-    """Record until ``hours`` elapse (or ``max_events``, for tests). Returns events written."""
+    """Record until ``hours`` elapse (or ``max_events``, for tests). Returns events written.
+
+    Replay: with ``since_ms`` the stream starts at that event time (EventStreams ``since``;
+    only when there is no resume token). The stream merges per-datacentre topics that are not
+    in time order, so records at or after ``until_ms`` are dropped and recording stops after
+    ``past_until`` such records in a row (the replay has caught up with the present).
+    ``hours`` then only bounds the wall-clock run time."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     finalize_stale_parts(out_dir, PREFIX)
@@ -140,11 +164,14 @@ def record(
     deadline = clock() + hours * 3600
     backoff = Backoff()
     n = 0
+    reached = False
+    late = 0
     with RotatingJsonlWriter(out_dir, PREFIX, rotate_s=rotate_s, clock=clock) as out:
-        while clock() < deadline and (max_events is None or n < max_events):
+        while not reached and clock() < deadline and (max_events is None or n < max_events):
             parser = SseParser()
+            src = url if (since_ms is None or state.token) else replay_url(url, since_ms)
             try:
-                for line in stream_opener(url, ua, state.token, read_timeout_s):
+                for line in stream_opener(src, ua, state.token, read_timeout_s):
                     ev = parser.feed(line)
                     if ev is None:
                         continue
@@ -153,6 +180,15 @@ def record(
                     if ev.event != "message" or not ev.data:
                         continue
                     rec = transform(json.loads(ev.data), salt, int(clock() * 1000))
+                    if until_ms is not None and rec is not None:
+                        if event_ms(rec) >= until_ms:
+                            late += 1
+                            if late >= past_until:
+                                reached = True
+                                break
+                            rec = None
+                        else:
+                            late = 0
                     if ev.id:
                         state.token = ev.id
                     if rec is not None:
@@ -170,7 +206,7 @@ def record(
                 log.warning("stream error: %s", e)
             out.flush()
             state.save(state.token)
-            if clock() < deadline and (max_events is None or n < max_events):
+            if not reached and clock() < deadline and (max_events is None or n < max_events):
                 sleep(backoff.next_delay())
     return n
 
@@ -182,11 +218,23 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--contact", default=os.environ.get("PACE_UA_CONTACT"))
     p.add_argument("--salt-file", type=Path)
     p.add_argument("--url", default=URL)
+    p.add_argument(
+        "--replay-last",
+        type=float,
+        metavar="H",
+        help="replay the last H hours (ending 10 min ago) instead of recording live",
+    )
     a = p.parse_args(argv)
     if not a.contact:
         raise SystemExit("a contact (email or URL) is required: --contact or $PACE_UA_CONTACT")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    n = record(a.out, a.contact, load_salt(a.salt_file), a.hours, url=a.url)
+    kw = {}
+    if a.replay_last:
+        until = int((time.time() - 600) * 1000)
+        kw = dict(since_ms=until - int(a.replay_last * 3600_000), until_ms=until)
+        log.info("replaying %s .. %s", *(time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                 time.gmtime(t / 1000)) for t in (kw["since_ms"], until)))  # fmt: skip
+    n = record(a.out, a.contact, load_salt(a.salt_file), a.hours, url=a.url, **kw)
     log.info("recorded %d events", n)
 
 
