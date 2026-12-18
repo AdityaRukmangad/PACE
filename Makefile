@@ -7,7 +7,7 @@ POLICY ?= B1
 WL ?= W4
 EXP ?= e1
 
-.PHONY: help build build-java build-py test test-java test-py lint fmt up down smoke exp figs ci clean w4
+.PHONY: help build build-java build-py test test-java test-py lint fmt up down smoke exp exp-all fidelity figs paper ci clean w4
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -44,12 +44,19 @@ down:  ## Stop local stack
 	@test -f infra/docker-compose.yml || { echo "make down: nothing to stop (T1.1)"; exit 2; }
 	docker compose -f infra/docker-compose.yml down
 
-smoke:  ## 5-minute run: make smoke POLICY=<id> WL=<id>
-	@echo "make smoke: experiment runner not built yet (T1.8)"; exit 2
-exp:  ## Full experiment: make exp EXP=e1
-	@echo "make exp: batch runner not built yet (T4.1)"; exit 2
-figs:  ## Regenerate all figures from results
-	@echo "make figs: analysis scripts not built yet (T5.1)"; exit 2
+smoke:  ## Quick end-to-end simulator run (synthetic, ~10 s)
+	$(UV) run python -m experiments.sim.run experiments/configs/sim/smoke.yaml
+exp:  ## Simulation experiment: make exp EXP=e2e3_regime (configs in experiments/configs/sim/)
+	$(UV) run python -m experiments.sim.run experiments/configs/sim/$(EXP).yaml
+exp-all:  ## All simulation experiments in order (several hours on 4 cores)
+	scripts/run_sim_all.sh
+fidelity:  ## E0-lite: simulator vs Flink MiniCluster routing fidelity (P = 4, 8, 16)
+	$(UV) run python -m experiments.fidelity.run --P 4 8 16
+figs:  ## Regenerate all figures and tables from results
+	$(UV) run python -m analysis.figures
+	$(UV) run python -m analysis.numbers
+paper:  ## Build paper/main.pdf (needs pdflatex + bibtex)
+	cd paper && pdflatex -interaction=nonstopmode main >/dev/null; bibtex main >/dev/null; pdflatex -interaction=nonstopmode main >/dev/null; pdflatex -interaction=nonstopmode main | grep -E "Warning|Error" | grep -v Font || true
 
 ci:  ## What CI runs
 	./scripts/ci.sh

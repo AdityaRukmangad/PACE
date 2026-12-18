@@ -21,6 +21,20 @@ uv run python -m ingest.eda.report data/traces/w1_nyc_zone.parquet              
 uv run python -m sim.g0 data/epochs/*.parquet                                          # docs/eda/g0_lambda.md
 ```
 
+## Study pipeline (1-day re-scope, docs/decisions.md R1–R4)
+No Docker or Kafka needed: Flink runs embedded (MiniCluster), latency comes from the simulator.
+Works on Windows with JDK 17+, Maven and uv (use Git Bash or WSL for `make`; or run the commands).
+```bash
+make smoke                      # simulator end to end (synthetic, seconds)
+make exp EXP=e2e3_regime        # one experiment; configs in experiments/configs/sim/
+make exp-all                    # E2/E3, E4, E5, E6, E7, E10 (hours on 4 cores)
+make fidelity                   # E0-lite: simulator vs Flink per-subtask counts
+make figs                       # paper/figures, analysis/tables, paper/tables, paper/numbers.tex
+make paper                      # paper/main.pdf
+```
+Real traces: put epoch counts in `data/epochs/` (from `ingest.eda.report`) and add a
+`{kind: file, path: ...}` workload to a config.
+
 ## Layout
 `ingest/` trace preparation and recorders · `java/` Flink job, policies, controller, producer ·
 `sim/` trace-driven simulator · `experiments/` configs and runner · `analysis/` figures and stats ·

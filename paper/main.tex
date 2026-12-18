@@ -1,0 +1,168 @@
+\documentclass[journal]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[utf8]{inputenc}
+\usepackage{textcomp}
+\usepackage{newunicodechar}
+\newunicodechar{±}{\ensuremath{\pm}}
+\newunicodechar{λ}{\ensuremath{\lambda}}
+\newunicodechar{δ}{\ensuremath{\delta}}
+\newunicodechar{–}{--}
+\newunicodechar{−}{\ensuremath{-}}
+\newunicodechar{≤}{\ensuremath{\le}}
+\newunicodechar{×}{\ensuremath{\times}}
+
+\newtheorem{proposition}{Proposition}
+\newcommand{\draftnote}[1]{\textcolor{red!70!black}{[#1]}}
+\graphicspath{{figures/}}
+\input{numbers}
+
+\begin{document}
+
+\title{PACE: Predictive, Cost-Aware, SLO-Driven Key Splitting for Skewed Stream Aggregation\\ --- A Prototype and Simulation Study}
+
+\author{PACE team, RVCE (AI372IA)\thanks{Draft generated from the project repository; see the status note on the first page.}}
+
+\maketitle
+
+\begin{abstract}
+Keyed stream operators send every record of a key to one worker, so a few hot keys overload a few workers and the job runs at the speed of the slowest one. Key splitting repairs balance at the price of extra partial results to merge and extra state copies, and existing partitioners choose how far to split from tuple counts observed after the skew appears, with imbalance as the objective. We study a different formulation: choose, per event-time window, the fewest splits that keep a per-worker utilisation cap derived from a p99 latency target, using forecast loads with an uncertainty margin and per-key processing cost instead of counts. PACE turns the latency target into a cap with an M/G/1 tail approximation, corrects the model online with an integral controller, places split pieces by list scheduling, and re-plans only at window boundaries so that two-stage aggregation stays exact without state migration. We implement the planner in Python and Java (bit-identical on 300 golden cases), a two-stage Apache Flink job that is exact for count, sum and HyperLogLog under every routing tested, and a trace-driven simulator whose per-worker record counts match Flink's within \EzeroMaxRelDiff{} on all policies. On synthetic Zipf workloads (W4, labelled synthetic throughout) PACE \AbstractHeadline{} We also report where it loses: \AbstractLoss{} Results on real traces are pending.
+\end{abstract}
+
+\begin{IEEEkeywords}
+stream processing, load balancing, key splitting, data skew, tail latency, Apache Flink
+\end{IEEEkeywords}
+
+\noindent\fbox{\parbox{0.96\columnwidth}{\small\textbf{Status of this draft.} (i) All quantitative results are from W4 synthetic Zipf workloads; the real traces (NYC ride-hailing, Wikimedia edits, Bluesky) are being recorded. (ii) Latency results come from the trace-driven simulator; Flink is used for correctness and routing fidelity, not for latency. (iii) CheckCo and D-/W-Choices are reimplemented from summaries and are provisional; Sa-Stream, Pd-Stream and Dalton are not reimplemented. (iv) Related-work statements marked \draftnote{verify} await full-text reading. No claim of priority is made.}}
+
+\section{Introduction}
+\IEEEPARstart{D}{ata} parallel stream processors such as Apache Flink~\cite{carbone2015flink} partition a keyed stream by hashing the key: all records of a key reach the same worker, which keeps keyed state local and results exact. Real keys are skewed. When one key carries more load than a worker can absorb, hashing cannot help, and even moderate skew piles several heavy keys onto a few workers. The slowest worker then bounds throughput and dominates tail latency.
+
+Key splitting sends a hot key to several workers and merges their partial results downstream. Partial Key Grouping (PKG)~\cite{nasir2015pkg} gives every key two hash choices and picks the less loaded; D-Choices and W-Choices~\cite{nasir2016dchoices} give heavy hitters more choices; later work weighs the aggregation (merge) cost of splitting against imbalance~\cite{katsipoulakis2017holistic,zapridou2022dalton}, predicts hot keys~\cite{sastream2026}, or packs split pieces with list-scheduling bounds and re-plans at checkpoints~\cite{checkco2026}. These schemes share three choices that we question for latency-sensitive aggregation:
+\begin{enumerate}
+\item \emph{Objective.} They minimise imbalance (or maximise throughput). An operator with a latency target does not need perfect balance; it needs every worker below the utilisation at which its tail latency breaks the target, with as few splits as possible, because each split adds partial records per window and a state copy.
+\item \emph{Load unit.} They count tuples. When per-key work differs (enrichment of long texts, keys with large state), counts misjudge load.
+\item \emph{Timing.} Most react to the skew they have already observed.
+\end{enumerate}
+
+This paper studies a formulation that changes all three, implemented as PACE, and an experimental comparison against the partitioners Flink practitioners actually use. Our contributions are:
+\begin{enumerate}
+\item \textbf{An SLO-constrained minimum-fan-out formulation} of key splitting (\S\ref{sec:model}): per window, minimise the number of splits subject to a per-worker utilisation cap. The cap is derived from a p99 latency target through an M/G/1 tail approximation and corrected online by an integral controller with anti-windup.
+\item \textbf{Cost-weighted, uncertainty-aware loads}: load forecasts (EWMA blended with a seasonal model) multiplied by measured per-key cost, with an empirical upper-quantile margin; and the observation that the feasibility test must use the point-forecast total, because a sum of per-key upper quantiles grossly overstates the total (\S\ref{sec:pace}).
+\item \textbf{Re-planning without state migration}: routing changes only at event-time window boundaries, and two-stage aggregation keyed by (route key, key, window) gives the single-stage result exactly for mergeable aggregates (Prop.~\ref{prop:exact}); we check this in Flink for hash, round-robin, PKG and planned routing.
+\item \textbf{A reproducible study}: a simulator whose routing model is validated against Flink, nine partitioners, a skew-regime map, ablations and sensitivity, with paired statistics over seeds. Where PACE loses, we say so.
+\end{enumerate}
+We do not claim that forecasting hot keys, cost-aware partitioning, or list-scheduling bounds are new; related systems cover each of them (\S\ref{sec:related}). The question we test is whether combining them under a latency objective buys fewer splits for the same tail latency.
+
+\section{Background and related work}\label{sec:related}
+\textbf{Hash partitioning and its fixes in Flink.} Flink maps a key to one of \emph{maxParallelism} key groups with a murmur hash of the key's hash code, then maps key groups to operator instances in contiguous ranges~\cite{carbone2017state}. Practitioners use two built-in remedies: local-global (two-phase) aggregation, which pre-combines records before the shuffle and works only for combinable functions, and manual salting of known hot keys, which needs a merge stage and a static list of keys.
+
+\textbf{Key splitting with choices.} PKG~\cite{nasir2015pkg} routes each record to the less loaded of two hash choices using only the sender's local load counts, so every key has at most two partial states. When the most frequent key exceeds $2/P$ of the stream, two choices cannot balance; D-Choices and W-Choices~\cite{nasir2016dchoices} detect heavy hitters and give them $d>2$ choices or all workers. Distribution-aware key grouping~\cite{rivetti2015dkg} and partitioning functions for stateful parallelism~\cite{gedik2014partitioning} trade balance against state migration and memory. All of these count tuples and react to observed frequencies.
+
+\textbf{Cost of splitting.} Katsipoulakis et al.~\cite{katsipoulakis2017holistic} show that splitting moves cost into aggregation and choose partitioning to balance both; Dalton~\cite{zapridou2022dalton} learns the choice with reinforcement learning. The trigger ``split only when it pays'' is therefore established. These systems do not target a latency SLO.
+
+\textbf{Prediction and recent systems.} Sa-Stream~\cite{sastream2026} \draftnote{verify} predicts key frequencies and adapts a hot-key threshold that trades imbalance against split overhead; Pd-Stream~\cite{pdstream2026} \draftnote{verify} controls splitting by popularity. CheckCo~\cite{checkco2026} \draftnote{verify} sets split counts proportional to estimated frequency, packs pieces by longest-processing-time first with Graham-style bounds~\cite{graham1969bounds}, re-plans at checkpoints, and targets operators without keyed state. From the summaries available to us, none of these sets the number of splits from a latency target or weights load by measured per-key cost; we will confirm this against the full texts before submission.
+
+\textbf{Positioning.} PACE borrows list scheduling and its bound from Graham~\cite{graham1969bounds} (as CheckCo does), heavy-hitter sketches from Space-Saving~\cite{metwally2005spacesaving}, forecasting from standard practice~\cite{hyndman2021fpp3} and the queueing approximation from classical M/G/1 results~\cite{kleinrock1975queueing}. What we evaluate is the formulation (latency-derived cap, minimum fan-out) and its effect.
+
+\section{Problem model}\label{sec:model}
+An operator has $P$ workers of capacity 1 (utilisation units). Time is cut into event-time epochs of length $\Delta$, equal to the aggregation window. Key $k$ arrives at rate $r_k$ with mean per-record cost $c_k$ seconds, so its load is $\ell_k=r_k c_k$. A plan gives key $k$ $s_k\in\{1,\dots,P\}$ splits on distinct workers $\pi(k,1..s_k)$; each split receives $\ell_k/s_k$. Cold keys stay hashed and contribute $b_i$ to worker $i$, whose load is
+\begin{equation}
+\rho_i = b_i + \textstyle\sum_{(k,j):\pi(k,j)=i} \ell_k/s_k .
+\end{equation}
+Imbalance is $\lambda=\max_i\rho_i/\overline{\rho}$; fan-out $F=\sum_k s_k$ counts partial records per window and state copies, and we report the extra fan-out $\sum_k (s_k-1)$ caused by splitting.
+
+\textbf{From a latency target to a cap.} Approximating each worker as M/G/1 with mean service $E[S]$ and squared coefficient of variation $C_s^2$, the waiting time has an atom at zero and an approximately exponential tail, $P(W>t)\approx\rho\,e^{-t/\theta}$ with $\theta=E[S](1+C_s^2)/(2(1-\rho))$, so
+\begin{equation}\label{eq:p99}
+\mathrm{p99}(\rho)\approx E[S]+\theta(\rho)\ln(100\rho),\qquad \rho>0.01 .
+\end{equation}
+Since \eqref{eq:p99} increases in $\rho$, bisection gives the largest $\rho^*$ with $\mathrm{p99}(\rho^*)\le T$. The cap is $C=\mathrm{clip}(\kappa\rho^*,0.3,0.97)$, where $\kappa$ is corrected online (\S\ref{sec:ctrl}); $\kappa$ absorbs what the model ignores (burstiness, network, serialisation).
+
+\textbf{Per-epoch problem.} Minimise $F$ subject to $\max_i\rho_i\le C$ and $s_k\le P$, using an upper forecast $\ell_k^{+}$ for each hot key.
+
+\section{PACE}\label{sec:pace}
+\subsection{Plan builder}
+Algorithm~\ref{alg:plan} is the per-epoch planner. It is deterministic (ties broken by the key's Java hash, then the key), so routing subtasks that compute plans from the same inputs agree. The Python and Java implementations agree bit-for-bit on 300 randomly generated cases, including infeasible ones and plans with a previous plan.
+
+\begin{algorithm}[t]
+\caption{PACE-PLAN for one epoch}\label{alg:plan}
+\begin{algorithmic}[1]
+\Require hot loads $\ell^+_k$, cold loads $b_i$, cap $C$, previous plan, point total $L$
+\If{$L>PC$} $C\gets (L/P)(1+\delta)$; flag \textsc{at\_risk} \EndIf
+\State $g\gets\max(C-L/P,\ g_{\min}C)$ \Comment{piece cap}
+\State $s_k\gets\min(P,\lceil \ell^+_k/g\rceil)$
+\State place pieces in decreasing size on the least-loaded worker not holding the key (keep the previous worker if it stays below $C(1-\eta)$); unsplit keys stay on their hash worker if it fits
+\While{$\max_i\rho_i>C$} split once more the largest piece on the most loaded worker; stop if the maximum no longer drops (mark plan \textsc{short}) \EndWhile
+\State merge back pieces with $\ell^+_k/(s_k-1)\le g/2$ within churn budget $\chi$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{proposition}[cap]\label{prop:cap}
+If every piece is at most $g$ and $L/P\le C-g$, list scheduling gives $\max_i\rho_i\le C$.
+\end{proposition}
+\begin{proof}[Proof sketch]
+A piece is placed on the least-loaded eligible worker. Without the distinct-worker constraint that worker's load is at most the average, so after placement it is at most $L/P+g\le C$ (Graham~\cite{graham1969bounds}). With the constraint, a key with $s_k\le P$ pieces excludes at most $s_k-1$ workers, all of which hold a piece of size $\ell_k/s_k$ placed in the same pass; the least-loaded remaining worker is then still no heavier than the average of the remaining ones. \draftnote{full proof in paper/proofs.tex, to write}
+\end{proof}
+
+\begin{proposition}[fan-out]\label{prop:fanout}
+PACE's fan-out satisfies $F\le|H|+L_H/g$, and any plan meeting the cap needs $F_{\mathrm{OPT}}\ge\sum_k\lceil\ell_k/C\rceil$; the gap shrinks as the slack $C-L/P$ grows.
+\end{proposition}
+
+\textbf{Point total for feasibility.} The spec we started from tested feasibility with $\sum_k\ell_k^+$. With $K=1000$ hot keys, most of them see a handful of records per epoch, their relative forecast errors are large, and the sum of per-key upper quantiles is not the quantile of the sum: in our tuning runs it overstated mean utilisation by about 28\,\% (0.96 vs 0.75), flagged every plan \textsc{at\_risk} and froze the controller. PACE therefore uses the point-forecast total $L$ for feasibility and $g$, and $\ell_k^+$ only to size and place pieces.
+
+\subsection{Load forecasting}
+Per tracked key, PACE forecasts the share of the next epoch with an EWMA ($\alpha=0.3$) blended with a seasonal naive model (same minute of the week, else of the day), weighted by each model's rolling mean absolute error over 30 epochs, with a fall-back to the EWMA when the blend underperforms for three epochs. The upper forecast is $\ell^+_k=\hat\ell_k(1+e_q)$, where $e_q$ is the rolling $q=0.9$ quantile of the relative error of keys in the same share decile.
+
+\subsection{Cost estimation}
+Per-key cost is the EWMA of timed records (one in 64, chosen by record id); untracked keys use the global mean. In the simulator the cost table is the true cost with 10\,\% multiplicative noise.
+
+\subsection{SLO controller}\label{sec:ctrl}
+Each epoch the controller recomputes $\rho^*$ from the pooled $E[S]$ and $C_s^2$ and updates $\kappa\gets\mathrm{clip}(\kappa\,e^{-\gamma\ln(\mathrm{p99}_{obs}/T)},0.5,1.5)$ with $\gamma=0.3$, frozen while the plan is \textsc{at\_risk} (anti-windup~\cite{astrom2008feedback}); a new cap is applied only if it moves by more than 3\,\%.
+
+\subsection{Exact results without state migration}
+\begin{proposition}[exactness]\label{prop:exact}
+For any routing function and any aggregate that is a commutative monoid with merge (count, sum, min, max, HyperLogLog union), partial aggregation keyed by (route key, key, window) followed by a merge keyed by (key, window) equals single-stage aggregation. Routing may change between windows, or between an original run and a recovery replay, without state migration, because partial state is rolled back with the input positions under exactly-once checkpoints.
+\end{proposition}
+t-digest~\cite{dunning2021tdigest} merges only approximately; we report its quantile error instead of equality. For HyperLogLog~\cite{flajolet2007hll} the union of partial sketches has the same registers as the sketch of the whole stream, but a library may report a different estimator for merged and unmerged sketches (DataSketches uses HIP for the latter); we report the composite estimator, a function of the registers only, so equality holds exactly.
+
+\section{Implementation}\label{sec:impl}
+\textbf{Flink job.} The two-stage job (Flink 1.20.6 LTS, Java 17) reads a trace, rebalances it round-robin to $S$ \emph{RouteAssigner} subtasks, which write the routing decision into the record, keys by an integer token chosen so that Flink's key-group assignment sends it to exactly the planned subtask, aggregates partials per (key, window) in keyed state with event-time timers, and merges them by (key, window). The single-stage baseline keys by the key. A MiniCluster test checks that hash, round-robin, PKG and a split plan all give the single-stage result exactly for count, sum and HLL, and within 5\,\% of the value range for t-digest quantiles; it also checks that hash routing lands where \texttt{keyBy} would.
+
+\textbf{What runs where.} The planner, aggregates and routing run in Flink; the in-band forecaster and controller of the design do not yet: Flink \emph{replays} the per-epoch tables the simulator's policy produced on the same trace. This is enough for correctness and routing fidelity; a closed-loop Flink deployment is future work.
+
+\textbf{Simulator.} The simulator reads per-epoch key counts, runs each policy, and scores it identically: per-epoch $\lambda$ in tuples and in busy time, extra fan-out, and latency from an exact FIFO queue per worker (Lindley's recursion~\cite{lindley1952queue}, vectorised) with Poisson arrivals within the epoch, lognormal service with coefficient of variation 0.5 around the key's cost, and backlog carried across epochs. The time unit is set so that a perfectly balanced job runs at utilisation 0.75. The SLO is $T=5\times$ the p99 of service time alone. Scoring PACE with its own M/G/1 model would be circular; the queue simulation is independent of it.
+
+\section{Methodology}\label{sec:method}
+\textbf{Workloads.} W4 is a synthetic Zipf generator (100\,000 keys, 2\,000 records/s, exponent $s$) whose hot set is reshuffled or rotated at a drift period, with optional lognormal per-key cost (mean 1, coefficient of variation CV). A daily-periodic variant repeats its hot-set schedule every 24\,h (a stand-in for the periodicity of W1 until the real trace is processed). Runs last 1.5\,h with 10\,s epochs; the first 30\,min are warm-up and are not scored (the periodic runs last 3 days at 60\,s epochs with day 1 as warm-up). All W4 results are synthetic and are labelled so.
+
+\textbf{Baselines.} Hash (B1, Flink \texttt{keyBy}); local-global aggregation (B2, mini-batches of 1000 per source, modelled for fully combinable aggregation); round-robin shuffle (B3, needs a full merge); static salting of keys above 10\,\% of a worker's share in a 30-epoch profile (B4); PKG with the authors' hash seeds and local counts~\cite{nasir2015pkg}; D-Choices and W-Choices~\cite{nasir2016dchoices} \draftnote{provisional: threshold and $d$ estimator to be checked against the paper}; CheckCo~\cite{checkco2026} \draftnote{provisional: from the summary; top-1000 keys, $\sigma_k=\lceil \hat c_k/\overline{L}\rceil$ pieces, LPT, plan applied next epoch}. Per-record-routing baselines see $S=8$ sources with local state.
+
+\textbf{Statistics.} Each configuration runs with three seeds (the seed changes the trace and the queue's randomness). We report means with 95\,\% $t$-intervals over seeds, and compare PACE with each baseline by Wilcoxon signed-rank tests over matched (configuration, seed) pairs, Holm-adjusted~\cite{holm1979}, with Cliff's $\delta$~\cite{cliff1993dominance} as effect size.
+
+\textbf{Tuning.} PACE uses the specification's default parameters. The only design changes (point-total feasibility, terminating repair) were made on a separate 1.5\,h diagnostic trace before the experiments; no parameter was tuned on the evaluated runs.
+
+\input{results}
+
+\section{Threats to validity}\label{sec:threats}
+\begin{itemize}
+\item \emph{Synthetic data.} All results here use W4. Real traces have bursts, diurnal patterns and correlated keys that W4 lacks.
+\item \emph{Simulated latency.} Latency is simulated, not measured. The queue model has no network, serialisation, garbage collection or backpressure. Routing fidelity is validated against Flink (E0); timing fidelity is not.
+\item \emph{Local-global (B2).} The simulator counts only the records that reach the keyed stage and ignores the per-record work done by the combiners at the sources. B2's numbers are therefore an upper bound, valid only for fully combinable aggregation.
+\item \emph{Reimplemented baselines.} CheckCo and D-/W-Choices follow summaries, not the papers; Sa-Stream, Pd-Stream and Dalton are absent.
+\item \emph{SLO interval.} SLO attainment is counted per 10\,s epoch, not per second.
+\item \emph{Plan replay.} Flink replays simulator plans; the in-band two-timescale design is not exercised end to end.
+\item \emph{Churn.} The churn limit restricts merge-back only; split counts are recomputed every epoch, so churn is measured, not bounded.
+\end{itemize}
+
+\section{Conclusion}
+We cast key splitting for latency-sensitive aggregation as minimising fan-out under a latency-derived utilisation cap, with cost-weighted forecast loads and re-planning only at window boundaries. In a simulator validated against Flink's routing, \ConclusionHeadline{} The next steps are real traces, a closed-loop Flink deployment of the forecaster and controller, and full-text verification of the closest systems.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}

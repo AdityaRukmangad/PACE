@@ -57,8 +57,15 @@ def uncontended_p99(ec: EpochCounts, cost: np.ndarray, tau: float, cfg: EvalConf
 
 
 def evaluate(
-    ec: EpochCounts, policy: str, p: int, cost: np.ndarray, cfg: EvalConfig, **policy_kw
+    ec: EpochCounts,
+    policy: str,
+    p: int,
+    cost: np.ndarray,
+    cfg: EvalConfig,
+    on_epoch=None,
+    **policy_kw,
 ) -> tuple[pd.DataFrame, dict]:
+    """``on_epoch(e, start, policy_obj, result)`` is called after routing each epoch."""
     tau = time_scale(ec, cost, p, cfg)
     t_slo = cfg.slo_factor * uncontended_p99(ec, cost, tau, cfg) if cfg.latency else None
     if policy.startswith("pace"):
@@ -71,6 +78,8 @@ def evaluate(
     rows, lat_pool = [], []
     for e, (start, k, c) in enumerate(ec.epochs()):
         res = pol.route_epoch(e, start, k, c)
+        if on_epoch is not None:
+            on_epoch(e, start, pol, res)
         cl = res.loads(p)
         cum += cl
         ul = res.loads(p, cost) * tau / cfg.epoch_s

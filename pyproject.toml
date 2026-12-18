@@ -14,6 +14,7 @@ dependencies = [
   "sseclient-py>=1.8",
   "pyyaml>=6",
   "tabulate>=0.10.0",
+  "jinja2>=3.1.6",
 ]
 
 [dependency-groups]
@@ -37,6 +38,10 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "NPY"]
+
+[tool.ruff.lint.per-file-ignores]
+# plotting calls kept on one line with "fmt: skip" for readability
+"analysis/figures.py" = ["E501"]
 
 [tool.black]
 line-length = 100
