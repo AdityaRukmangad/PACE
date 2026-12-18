@@ -76,7 +76,7 @@ def write(n: int = 300, seed: int = 20261218, out: Path = OUT) -> int:
         rho = " ".join(repr(float(v)) for v in res.pred_loads)
         lines.append(f"wantmeta {res.cap!r} {int(res.at_risk)} {int(res.short)} {rho}")
         lines.append("end")
-    out.write_text("\n".join(lines) + "\n")
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return n
 
 

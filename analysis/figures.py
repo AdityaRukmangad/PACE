@@ -101,9 +101,11 @@ def _lines(ax, df, x, metric, policies, logy=False, ylim=None):
 def _table(df: pd.DataFrame, stem: str, caption: str):
     TAB_MD.mkdir(parents=True, exist_ok=True)
     TAB_TEX.mkdir(parents=True, exist_ok=True)
-    (TAB_MD / f"{stem}.md").write_text(f"{caption}\n\n" + df.to_markdown(index=False) + "\n")
+    (TAB_MD / f"{stem}.md").write_text(
+        f"{caption}\n\n" + df.to_markdown(index=False) + "\n", encoding="utf-8"
+    )
     tex = df.to_latex(index=False, escape=True, float_format=lambda v: f"{v:.3g}")
-    (TAB_TEX / f"{stem}.tex").write_text(f"% {caption}\n" + tex)
+    (TAB_TEX / f"{stem}.tex").write_text(f"% {caption}\n" + tex, encoding="utf-8")
 
 
 def _fmt(m, h):

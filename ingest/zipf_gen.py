@@ -243,7 +243,9 @@ def write_trace(cfg: ZipfConfig, out_dir: str | Path, name: str | None = None) -
             n_events += table.num_rows
     tmp.replace(path)
     meta["n_events"] = n_events
-    path.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2, sort_keys=True))
+    path.with_suffix(".meta.json").write_text(
+        json.dumps(meta, indent=2, sort_keys=True), encoding="utf-8"
+    )
     return path
 
 
@@ -269,7 +271,7 @@ def _parse_args(argv: list[str] | None = None) -> tuple[ZipfConfig, Path, str | 
     if a.config:
         import yaml
 
-        loaded = yaml.safe_load(a.config.read_text()) or {}
+        loaded = yaml.safe_load(a.config.read_text(encoding="utf-8")) or {}
         unknown = set(loaded) - set(fields)
         if unknown:
             raise SystemExit(f"unknown config fields: {sorted(unknown)}")
@@ -284,7 +286,7 @@ def _parse_args(argv: list[str] | None = None) -> tuple[ZipfConfig, Path, str | 
 def main(argv: list[str] | None = None) -> None:
     cfg, out, name = _parse_args(argv)
     path = write_trace(cfg, out, name)
-    meta = json.loads(path.with_suffix(".meta.json").read_text())
+    meta = json.loads(path.with_suffix(".meta.json").read_text(encoding="utf-8"))
     print(
         f"wrote {path} ({meta['n_events']} events, top-1 share {meta['expected_top1_share']:.4f})"
     )

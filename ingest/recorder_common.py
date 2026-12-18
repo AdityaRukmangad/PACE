@@ -165,7 +165,7 @@ class ResumeState:
         self.fingerprint = fingerprint
         self.token: str | None = None
         if self.path.exists():
-            data = json.loads(self.path.read_text())
+            data = json.loads(self.path.read_text(encoding="utf-8"))
             if data.get("salt_fp") != fingerprint:
                 raise SystemExit(
                     f"{self.path}: recorded with a different salt; use the original salt or a new "
@@ -176,7 +176,7 @@ class ResumeState:
     def save(self, token: str | None) -> None:
         self.token = token
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"token": token, "salt_fp": self.fingerprint}))
+        tmp.write_text(json.dumps({"token": token, "salt_fp": self.fingerprint}), encoding="utf-8")
         tmp.replace(self.path)
 
 

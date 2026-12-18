@@ -47,7 +47,9 @@ def classpath() -> str:
                        cwd=JAVA, check=True)  # fmt: skip
         subprocess.run(["mvn", "-q", "-B", "-pl", "job", "dependency:build-classpath",
                         "-Dmdep.outputFile=target/cp.txt"], cwd=JAVA, check=True)  # fmt: skip
-    return str((JAVA / "job/target/classes").resolve()) + ":" + cp.read_text().strip()
+    return (
+        str((JAVA / "job/target/classes").resolve()) + ":" + cp.read_text(encoding="utf-8").strip()
+    )
 
 
 def prepare(cfg: ZipfConfig, work: Path, epoch_ms: int):
@@ -88,14 +90,18 @@ def flink(cp, tsv, policy, p, sources, epoch_ms, plan_rows, work):
             SIM_TO_FLINK[policy], str(p), str(sources), str(epoch_ms), "0"]  # fmt: skip
     if SIM_TO_FLINK[policy] == "plan":
         plan = work / f"plan_{policy}_P{p}.tsv"
-        plan.write_text("".join(f"{a}\t{b}\t{c}\n" for a, b, c in plan_rows))
+        plan.write_text("".join(f"{a}\t{b}\t{c}\n" for a, b, c in plan_rows), encoding="utf-8")
         args.append(str(plan))
     t0 = time.time()
     r = subprocess.run(args, capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(f"flink {policy} P={p} failed:\n{r.stderr[-3000:]}")
     wall = time.time() - t0
-    rows = [ln.split("\t")[1:4] for ln in out.read_text().splitlines() if ln.startswith("C\t")]
+    rows = [
+        ln.split("\t")[1:4]
+        for ln in out.read_text(encoding="utf-8").splitlines()
+        if ln.startswith("C\t")
+    ]
     c = pd.DataFrame(rows, columns=["subtask", "window_end", "records"]).astype(np.int64)
     return c, wall
 
@@ -140,7 +146,7 @@ def run(ps=(4, 8, 16), policies=("hash", "pace", "checkco", "pkg", "shuffle"), s
                   "sources": sources, "epoch_s": epoch_s})  # fmt: skip
     meta["java"] = subprocess.run(["java", "-version"], capture_output=True, text=True).stderr
     meta["flink"] = "1.20.6 (embedded MiniCluster)"
-    (OUT / "meta.json").write_text(json.dumps(meta, indent=1, default=str))
+    (OUT / "meta.json").write_text(json.dumps(meta, indent=1, default=str), encoding="utf-8")
     return s
 
 

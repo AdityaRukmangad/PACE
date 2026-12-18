@@ -123,7 +123,7 @@ def _meta(cfg: dict) -> dict:
 
 
 def run(config: Path, workers: int | None = None, out_root: Path = RESULTS) -> pd.DataFrame:
-    cfg = yaml.safe_load(config.read_text())
+    cfg = yaml.safe_load(config.read_text(encoding="utf-8"))
     out = out_root / cfg["name"]
     (out / "epochs").mkdir(parents=True, exist_ok=True)
     meta = _meta(cfg)
@@ -153,7 +153,7 @@ def run(config: Path, workers: int | None = None, out_root: Path = RESULTS) -> p
     table = pd.DataFrame(rows).sort_values(["workload", "P", "seed", "policy"])
     table.to_parquet(out / "summary.parquet")
     meta["finished"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-    (out / "meta.json").write_text(json.dumps(meta, indent=1, default=str))
+    (out / "meta.json").write_text(json.dumps(meta, indent=1, default=str), encoding="utf-8")
     return table
 
 

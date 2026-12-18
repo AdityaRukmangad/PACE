@@ -72,5 +72,7 @@ def write_trace_stream(batches, out_path: Path, meta: dict[str, Any], wl: str) -
             n += m
     tmp.replace(out_path)
     full = dict(meta, n_events=n)
-    out_path.with_suffix(".meta.json").write_text(json.dumps(full, indent=2, sort_keys=True))
+    out_path.with_suffix(".meta.json").write_text(
+        json.dumps(full, indent=2, sort_keys=True), encoding="utf-8"
+    )
     return n

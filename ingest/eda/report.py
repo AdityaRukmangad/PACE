@@ -260,8 +260,10 @@ def run(trace: Path, out_dir: Path, epochs_dir: Path, epoch_s: int | None = None
     plot_topk(tk, t0, label, epoch_s, out_dir / "topk_share.png")
     plot_churn(ch, t0, label, out_dir / "churn.png")
     plot_rate(rate, t0, label, out_dir / "rate.png")
-    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
-    (out_dir / "summary.md").write_text(_markdown(summary))
+    (out_dir / "summary.json").write_text(
+        json.dumps(summary, indent=2, default=str), encoding="utf-8"
+    )
+    (out_dir / "summary.md").write_text(_markdown(summary), encoding="utf-8")
     return summary
 
 

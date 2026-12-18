@@ -102,7 +102,8 @@ def run(
     (out / "g0_lambda.md").write_text(
         f"# Gate G0: simulated imbalance\n\n**{gate}**\n\nλ per epoch = max/mean worker load "
         f"(counts). Floor = λ under uniformly random routing of the same events.{syn} "
-        f"D-Choices is provisional (docs/baseline_notes.md).\n\n{md}\n"
+        f"D-Choices is provisional (docs/baseline_notes.md).\n\n{md}\n",
+        encoding="utf-8",
     )
     print(gate)
     return table
