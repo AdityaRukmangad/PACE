@@ -2,87 +2,110 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from ingest.zipf_gen import zipf_probs
-from sim.data import from_frame
-from sim.g0 import gate_g0, imbalance, noise_floor, run, simulate
+from sim.evaluate import EvalConfig, evaluate
+from sim.g0 import gate_g0, imbalance, noise_floor, run
 from sim.hashing import flink_operator_index
-from sim.policies import DChoicesPolicy, HashPolicy, PKGPolicy, ShufflePolicy
+from sim.policies import POLICIES, Context, make_policy
+from tests.python.sim_helpers import zipf_epochs
 
 
-def zipf_epochs(s, n_keys=5000, epochs=20, per_epoch=40_000, seed=0, head_share=None):
-    rng = np.random.default_rng(seed)
-    p = zipf_probs(s, n_keys)
-    if head_share is not None:  # force the top key's share (PKG/D-Choices regime tests)
-        p = np.concatenate([[head_share], p[1:] / p[1:].sum() * (1 - head_share)])
-    rows = []
-    for e in range(epochs):
-        c = rng.multinomial(per_epoch, p)
-        nz = np.flatnonzero(c)
-        rows += [(e * 10_000, f"k{i}", int(c[i])) for i in nz]
-    return from_frame(pd.DataFrame(rows, columns=["epoch_start", "key", "count"]), "zipf")
+def ctx(ec, p, seed=1):
+    return Context(p, ec.keys, np.ones(len(ec.keys)), 1e-4, 10.0, 8, seed)
+
+
+def lam(ec, policy, p, **kw):
+    return evaluate(ec, policy, p, np.ones(len(ec.keys)), EvalConfig(latency=False), **kw)[0][
+        "lambda_count"
+    ]
 
 
 def test_hash_matches_flink_assignment():
     ec = zipf_epochs(1.0, epochs=2)
-    pol = HashPolicy()
-    pol.reset(16, ec.keys)
-    _, k, c = next(ec.epochs())
-    r = pol.route_epoch(0, k, c)
+    pol = make_policy("hash")
+    pol.reset(ctx(ec, 16))
+    start, k, c = next(ec.epochs())
+    r = pol.route_epoch(0, start, k, c)
     want = np.bincount(flink_operator_index([ec.keys[i] for i in k], 16), weights=c, minlength=16)
-    assert np.array_equal(r.loads, want) and r.fanout == k.size
+    assert np.array_equal(r.loads(16), want) and r.fanout == k.size
 
 
-def test_shuffle_is_balanced_and_conserves():
+def test_local_global_emits_partials_on_the_hash_worker():
+    ec = zipf_epochs(1.1, epochs=2, per_epoch=8_000)
+    pol = make_policy("local_global")
+    pol.reset(ctx(ec, 8))
+    start, k, c = next(ec.epochs())
+    r = pol.route_epoch(0, start, k, c)
+    assert np.array_equal(r.key_idx, k) and np.array_equal(r.worker, pol.hw[k])
+    assert (r.count >= 1).all() and (r.count <= c).all() and r.count.sum() < c.sum()
+    assert r.count[np.argmax(c)] <= 8  # at most one partial per (source, batch) for the top key
+
+
+@pytest.mark.parametrize("name", sorted(set(POLICIES) - {"local_global"}))
+def test_every_policy_conserves_per_key_counts_and_is_deterministic(name):
+    ec = zipf_epochs(1.1, epochs=6, per_epoch=8_000)
+    runs = []
+    for _ in range(2):
+        pol = make_policy(name)
+        pol.reset(ctx(ec, 8, seed=3))
+        out = []
+        for e, (start, k, c) in enumerate(ec.epochs()):
+            r = pol.route_epoch(e, start, k, c)
+            got = np.bincount(r.key_idx, weights=r.count, minlength=len(ec.keys))
+            want = np.bincount(k, weights=c, minlength=len(ec.keys))
+            assert np.array_equal(got, want), f"{name} epoch {e} loses or invents records"
+            assert r.worker.min() >= 0 and r.worker.max() < 8
+            out.append(r.loads(8))
+        runs.append(np.array(out))
+    assert np.array_equal(runs[0], runs[1])
+
+
+def test_shuffle_is_balanced():
     ec = zipf_epochs(1.2, epochs=5)
-    pol = ShufflePolicy(sources=8)
-    pol.reset(16, ec.keys)
-    for e, (_, k, c) in enumerate(ec.epochs()):
-        r = pol.route_epoch(e, k, c)
-        assert r.loads.sum() == c.sum() and r.loads.max() - r.loads.min() <= 8
-        assert k.size <= r.fanout <= min(16 * k.size, c.sum())
-
-
-@pytest.mark.parametrize("cls", [PKGPolicy, DChoicesPolicy])
-def test_tuple_policies_conserve_and_are_deterministic(cls):
-    ec = zipf_epochs(1.0, epochs=4, per_epoch=5_000)
-    a = simulate(ec, cls.name, 8, seed=3)[0]
-    b = simulate(ec, cls.name, 8, seed=3)[0]
-    assert a.equals(b)
-    assert np.allclose(a["events"], ec.totals())
+    pol = make_policy("shuffle")
+    pol.reset(ctx(ec, 16))
+    for e, (start, k, c) in enumerate(ec.epochs()):
+        ld = pol.route_epoch(e, start, k, c).loads(16)
+        assert ld.max() - ld.min() <= 8
 
 
 def test_pkg_uses_at_most_two_workers_per_key():
     ec = zipf_epochs(1.0, epochs=3, per_epoch=5_000)
-    pol = PKGPolicy(max_units=10**9)
-    pol.reset(16, ec.keys, 1)
-    for e, (_, k, c) in enumerate(ec.epochs()):
-        r = pol.route_epoch(e, k, c)
-        assert r.fanout <= 2 * k.size
+    pol = make_policy("pkg", max_units=10**9)
+    pol.reset(ctx(ec, 16))
+    for e, (start, k, c) in enumerate(ec.epochs()):
+        r = pol.route_epoch(e, start, k, c)
+        assert np.bincount(r.key_idx).max() <= 2
 
 
 def test_pkg_beats_hash_at_moderate_skew():
     # published behaviour (PKG, ICDE'15): two choices remove most of hash's imbalance
     ec = zipf_epochs(1.0, n_keys=10_000, per_epoch=100_000, epochs=10)
-    h = simulate(ec, "hash", 8)[0]["lambda"].median()
-    k = simulate(ec, "pkg", 8)[0]["lambda"].median()
-    assert h > 1.15 and k < 1.05 and k < h
+    h, k = lam(ec, "hash", 8).median(), lam(ec, "pkg", 8).median()
+    assert h > 1.15 and k < 1.05
 
 
 def test_pkg_fails_when_top_key_exceeds_two_workers_dchoices_does_not():
-    # published behaviour (D-Choices, ICDE'16 motivation): PKG cannot balance once p1 > 2/P,
-    # its max load is at least p1/2 of the stream; giving head keys d > 2 choices fixes it.
+    # published behaviour (D-Choices, ICDE'16 motivation): PKG cannot balance once p1 > 2/P
     p, p1 = 32, 0.25
     ec = zipf_epochs(1.0, n_keys=10_000, per_epoch=50_000, epochs=12, head_share=p1)
-    pkg = simulate(ec, "pkg", p)[0]["lambda"].iloc[1:]
-    dch = simulate(ec, "dchoices", p)[0]["lambda"].iloc[1:]  # epoch 0 has no frequency estimate
-    assert pkg.median() >= 0.95 * p1 / 2 * p  # ≈ 4
+    pkg = lam(ec, "pkg", p).iloc[1:]
+    dch = lam(ec, "dchoices", p).iloc[1:]  # epoch 0 has no frequency estimate
+    assert pkg.median() >= 0.95 * p1 / 2 * p
     assert dch.median() < 0.5 * pkg.median()
+
+
+@pytest.mark.parametrize("name", ["checkco", "pace_f", "pace"])
+def test_planned_policies_fix_hash_imbalance_on_stationary_skew(name):
+    ec = zipf_epochs(1.1, n_keys=10_000, per_epoch=100_000, epochs=15)
+    h = lam(ec, "hash", 16).iloc[5:].median()
+    x = lam(ec, name, 16).iloc[5:].median()
+    assert h > 1.5 and x < 1.2
 
 
 def test_noise_floor_and_imbalance():
     assert imbalance(np.array([1.0, 1.0, 2.0, 0.0])) == 2.0
     f = noise_floor(np.array([16 * 10_000, 16 * 10]), 16, 1)
-    assert 1.0 < f[0] < 1.05 and f[1] > 1.3  # few events per worker => imbalance by chance
+    assert 1.0 < f[0] < 1.05 and f[1] > 1.3
 
 
 def test_g0_runner_and_gate(tmp_path):

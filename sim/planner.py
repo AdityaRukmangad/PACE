@@ -29,6 +29,7 @@ class Plan:
     cap: float = 0.0
     at_risk: bool = False
     pred_loads: list[float] = field(default_factory=list)
+    short: bool = False  # repair could not bring every worker under the cap
 
     @property
     def fanout_extra(self) -> int:
@@ -104,20 +105,33 @@ def plan(
     for k in sorted(order, key=lambda k: (-loads[k] / s[k], _java_hash(k), k)):
         place_key(k)
 
-    # step 7: repair
-    guard = sum(p - v for v in s.values()) + 1
-    while guard > 0:
-        guard -= 1
+    # step 7: repair. Stops when the cap holds, nothing on the top worker can be split further,
+    # or a split no longer lowers the maximum (the cold load alone exceeds the cap): the
+    # last split is then undone and the plan is marked short (pred_lambda shows by how much).
+    short = False
+    for _ in range(8 * p + len(loads)):
         top = max(range(p), key=lambda i: (rho[i], -i))
         if rho[top] <= cap + 1e-12:
             break
         cands = [k for k, ws in holders.items() if top in ws and s[k] < p]
         if not cands:
+            short = True
             break
         k = max(cands, key=lambda k: (loads[k] / s[k], -_java_hash(k), k))
+        before, old = rho[top], holders[k]
         unplace_key(k)
         s[k] += 1
         place_key(k)
+        if max(rho) >= before - 1e-12:
+            unplace_key(k)
+            s[k] -= 1
+            holders[k] = old
+            for w in old:
+                rho[w] += loads[k] / s[k]
+            short = True
+            break
+    else:
+        short = True
 
     # step 8: merge-back under the churn limit
     budget = math.floor(params.chi * len(loads))
@@ -139,4 +153,4 @@ def plan(
             elif prev_w.get(k) != holders[k]:
                 changed += 1
 
-    return Plan(workers=holders, cap=cap, at_risk=at_risk, pred_loads=rho)
+    return Plan(workers=holders, cap=cap, at_risk=at_risk, pred_loads=rho, short=short)

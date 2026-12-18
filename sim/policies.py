@@ -417,7 +417,9 @@ class PacePolicy(Policy):
         self.params = PlannerParams(
             g_min=c.g_min, eta=c.eta if c.stickiness else 0.0, chi=c.chi if c.churn_limit else 1.0
         )
-        self.ctrl = SloController(c.t_slo, feedback=c.feedback) if c.slo else None
+        # without an SLO (latency not modelled) the SLO modes fall back to the fixed-ε cap
+        use_slo = c.slo and c.t_slo is not None
+        self.ctrl = SloController(c.t_slo, feedback=c.feedback) if use_slo else None
         self.prev: Plan | None = None
         self.table: dict[int, list[int]] = {}
         self.prev_cold = np.zeros(self.p)
@@ -454,9 +456,18 @@ class PacePolicy(Policy):
             cap = (1 + self.cfg.eps) * mean_load
         hw = {k: int(self.hw[self.key_pos[k]]) for k in hot}
         pl = plan(loads, cold, self.p, cap, self.prev, hw, self.params, total=total)
-        self.log.append({"start": start, "cap": pl.cap, "at_risk": pl.at_risk,
-                         "fanout_extra": pl.fanout_extra, "pred_lambda": pl.pred_lambda(),
-                         "churn": pl.churn(self.prev), "hot": len(hot)})  # fmt: skip
+        self.log.append(
+            {
+                "start": start,
+                "cap": pl.cap,
+                "at_risk": pl.at_risk,
+                "fanout_extra": pl.fanout_extra,
+                "pred_lambda": pl.pred_lambda(),
+                "churn": pl.churn(self.prev),
+                "hot": len(hot),
+                "short": pl.short,
+            }
+        )
         self.prev = pl
         self.table = {self.key_pos[k]: ws for k, ws in pl.workers.items() if len(ws) > 1
                       or ws[0] != hw[k]}  # fmt: skip
