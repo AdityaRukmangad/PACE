@@ -270,6 +270,17 @@ public final class PacePlanner {
       int sk = s.get(k);
       double piece = loads.get(k) / sk;
       int hw = hashWorker.get(k);
+      if (sk == 1 && params.balance()) {
+        int w = 0;
+        for (int i = 1; i < p; i++) {
+          if (rho[i] < rho[w]) {
+            w = i;
+          }
+        }
+        holders.put(k, List.of(w));
+        rho[w] += piece;
+        return;
+      }
       if (sk == 1 && rho[hw] + piece <= cap) {
         holders.put(k, List.of(hw));
         rho[hw] += piece;

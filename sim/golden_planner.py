@@ -2,7 +2,7 @@
 The Java PacePlanner must reproduce every case (PacePlannerGoldenTest).
 
 Format, one block per case:
-  case <id> <p> <cap> <g_min> <eta> <chi> <delta> <total|none> <lazy 0|1>
+  case <id> <p> <cap> <g_min> <eta> <chi> <delta> <total|none> <lazy 0|1> <balance 0|1>
   cold <v_1> ... <v_p>
   load <key> <ℓ> <hash worker>          (insertion order)
   prev <key> <w,w,...>                   (previous plan, optional)
@@ -45,6 +45,7 @@ def _case(rng: np.random.Generator):
         chi=float(rng.choice([0.0, 0.2, 1.0])),
         delta=0.05,
         lazy=bool(rng.random() < 0.5),
+        balance=bool(rng.random() < 0.5),
     )
     total = float(sum(loads) * rng.uniform(0.7, 1.0) + cold.sum()) if rng.random() < 0.4 else None
     ld = {k: float(v) for k, v in zip(keys, loads, strict=True)}
@@ -67,7 +68,7 @@ def write(n: int = 300, seed: int = 20261218, out: Path = OUT) -> int:
         res: Plan = plan(ld, cold, p, cap, prev, hw, prm, total=total)
         t = "none" if total is None else repr(total)
         head = f"case {i} {p} {cap!r} {prm.g_min!r} {prm.eta!r} {prm.chi!r} {prm.delta!r} {t}"
-        lines.append(f"{head} {int(prm.lazy)}")
+        lines.append(f"{head} {int(prm.lazy)} {int(prm.balance)}")
         lines.append("cold " + " ".join(repr(float(v)) for v in cold))
         lines += [f"load {k} {v!r} {hw[k]}" for k, v in ld.items()]
         if prev is not None:
