@@ -346,9 +346,9 @@ def fig_e5():
     pols = list(dict.fromkeys(df.policy))
     pols = [p for p in MAIN if p in pols] + [p for p in pols if p not in MAIN]
     abl_mk = dict(zip([p for p in pols if p not in MAIN], ["o", "s", "^", "D"], strict=False))
-    fig, axs = plt.subplots(1, 2, figsize=(FULL_W * 0.72, 2.2), gridspec_kw={"wspace": 0.35})
+    fig, axs = plt.subplots(1, 2, figsize=(COL_W, 2.0), gridspec_kw={"wspace": 0.45})
     for ax, metric, lab in ((axs[0], "slo_attainment", "SLO attainment"),
-                            (axs[1], "lambda_cost_median", "median per-epoch λ_cost (log)")):  # fmt: skip
+                            (axs[1], "lambda_cost_median", "median λ_cost (log)")):  # fmt: skip
         for pol in pols:
             g = df[df.policy == pol]
             m = g.groupby("z_cost_cv")[metric].mean()
@@ -366,9 +366,9 @@ def fig_e5():
     axs[1].set_yticks([1, 1.5, 2, 3, 4], labels=["1", "1.5", "2", "3", "4"])
     axs[1].minorticks_off()
     h, lab = axs[0].get_legend_handles_labels()
-    fig.legend(h, lab, loc="center left", bbox_to_anchor=(1.0, 0.5))
-    fig.suptitle("E5: heterogeneous per-key cost, W4 synthetic (s = 1.1, P = 16); lines: mean, "
-                 "dots: seeds", x=0.01, ha="left", y=1.04, fontsize=7.5)  # fmt: skip
+    fig.legend(h, lab, loc="upper center", ncol=3, bbox_to_anchor=(0.5, -0.1), fontsize=5.8)
+    fig.suptitle("E5: per-key cost, W4 synthetic (s = 1.1, P = 16)", x=0.01, ha="left", y=1.04,
+                 fontsize=7.5)  # fmt: skip
     _save(fig, "e5_cost_w4synthetic")
     summary_table(df, ["z_cost_cv"], "e5_summary", "E5 (W4 synthetic): mean ± 95 % CI.")
     tests_table(df.assign(workload=df.workload), "e5_tests",

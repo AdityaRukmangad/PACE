@@ -1,1 +1,12 @@
-\draftnote{section pending}
+\subsection{SLO tightness and load (E6; RQ4)}\label{sec:e6}
+E6 varies the SLO ($T$ from $3\times$ to $20\times$ the uncontended p99) and the offered load (utilisation 0.6, 0.75, 0.85 for a perfectly balanced job) at $s=1.1$, $P=16$, cost CV 0.5 (W4 synthetic, three seeds). Fig.~\ref{fig:e6} plots attainment against extra partials, one point per SLO.
+
+Among the key-splitting policies, only PACE's fan-out follows the target. At load 0.6 it adds \NumSloLsixFtwentyPaceFan{} extra partials per window with the loosest SLO and \NumSloLsixFthreePaceFan{} with the tightest; at load 0.85 it adds \NumSloLeigFtwentyPaceFan{}--\NumSloLeigFthreePaceFan{}. The count-based policies split the same way whatever the target (CheckCo* \NumSloCheckcoFan{}, PKG \NumSloPkgFan{}, D-Choices* \NumSloDchoicesFan{}). With cost CV 0.5 they are in the regime of \S\ref{sec:e5} and miss most targets (CheckCo* at most \NumSloLsixFtwentyCheckcoSlo{}). PACE attains within a few points of round-robin in most settings (e.g.\ \NumSloLsevFtenPaceSlo{} vs.\ \NumSloLsevFtenShuffleSlo{} at load 0.75 and $10\times$) with \NumSloFanRatioShuffle{} of its extra partials; paired over all (load, SLO, seed), round-robin is ahead in \NumSloVsShuffleLosses{} of \NumSloVsShuffleN{} pairs (mean \NumSloVsShuffleDiff{}).
+
+Two limits are visible. At $T=3\times$ and load $\ge0.75$, and at $5\times$ with load 0.85, no policy meets the target in most epochs (PACE \NumSloLsevFthreePaceSlo{} and \NumSloLeigFfivePaceSlo{}, round-robin \NumSloLsevFthreeShuffleSlo{} and \NumSloLeigFfiveShuffleSlo{}): the target is below what queueing allows at that utilisation, and splitting cannot help. PACE-lazy keeps its fan-out at two to three extra partials everywhere and reaches PACE's attainment only with loose targets (\NumSloLsevFtwentyPaceLazySlo{} vs.\ \NumSloLsevFtwentyPaceSlo{} at load 0.75 and $20\times$; \NumSloLsevFfivePaceLazySlo{} vs.\ \NumSloLsevFfivePaceSlo{} at $5\times$).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/e6_slo_pareto_w4synthetic.pdf}
+\caption{E6: SLO attainment vs.\ extra partials per window, W4 synthetic ($s=1.1$, $P=16$, cost CV 0.5). Each point is one SLO factor (3, 5, 10, 20; mean over three seeds); lines join a policy's points. Coloured: PACE, PACE-lazy, CheckCo*; grey: other policies.}\label{fig:e6}
+\end{figure*}

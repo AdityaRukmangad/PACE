@@ -106,7 +106,7 @@ def e0(m: Macros):
     Path("paper/tables/e0_fidelity_paper.tex").write_text(tex)
 
 
-def per_policy(m: Macros, tag: str, df: pd.DataFrame):
+def per_policy(m: Macros, tag: str, df: pd.DataFrame, tests: bool = True):
     for pol, g in df.groupby("policy"):
         for mname, (col, fmt) in METRICS.items():
             if col in g:
@@ -122,7 +122,7 @@ def per_policy(m: Macros, tag: str, df: pd.DataFrame):
             fb = df[df.policy == b].fanout_extra_mean.mean()
             if fb > 0:
                 m.add(f"Num{tag}FanRatio{camel(b)}", ratio(fp / fb), fp / fb)
-        t = paired_vs(df, "slo_attainment")
+        t = paired_vs(df, "slo_attainment") if tests else pd.DataFrame()
         for _, r in t.iterrows():
             b = camel(r.baseline)
             m.add(f"Num{tag}Vs{b}Diff", f"{r.mean_diff:+.2f}", r.mean_diff)
@@ -183,6 +183,13 @@ def main():
                                               df.z_drift_period_s.fillna(0)]):  # fmt: skip
                 t = "None" if not per else camel(str(mode))[:3] + DRIFT_TAG.get(int(per), "X")
                 per_policy(m, f"Drift{t}", g)
+        if tag == "Slo":
+            lt = {0.6: "Lsix", 0.75: "Lsev", 0.85: "Leig"}
+            ft = {3: "Fthree", 5: "Ffive", 10: "Ften", 20: "Ftwenty"}
+            for (ld, fac), g in df.groupby(["ev_load", "ev_slo_factor"]):
+                per_policy(m, f"Slo{lt.get(ld, 'L')}{ft.get(int(fac), 'F')}", g, tests=False)
+            for ld, g in df.groupby("ev_load"):
+                per_policy(m, f"Slo{lt.get(ld, 'L')}", g, tests=False)
         if tag == "Abl":
             for per, g in df.groupby("z_drift_period_s"):
                 per_policy(m, f"Abl{DRIFT_TAG.get(int(per), camel(str(int(per))))}", g)
