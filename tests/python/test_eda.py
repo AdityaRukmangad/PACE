@@ -31,6 +31,9 @@ def test_run_outputs_and_consistency(drift_trace, tmp_path):
     assert s["mean_rate_eps"] == pytest.approx(200, rel=0.01)
     assert s["epoch_top1_share_median"] == pytest.approx(expected_top_share(1.2, 2000), abs=0.05)
     assert json.loads((tmp_path / "eda" / "summary.json").read_text())["n_keys"] == s["n_keys"]
+    ks = pd.read_parquet(s["key_stats_file"])
+    assert ks["count"].sum() == s["n_events"] and len(ks) == s["n_keys"]
+    assert (ks["f0_mean"] == 1.0).all() and (ks["text_len_mean"] == 0).all()
 
 
 def test_churn_spikes_at_drift(drift_trace, tmp_path):

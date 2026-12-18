@@ -43,6 +43,19 @@ def epoch_counts(con: duckdb.DuckDBPyConnection, trace: Path, epoch_ms: int) -> 
         """).df()
 
 
+def key_stats(con: duckdb.DuckDBPyConnection, trace: Path) -> pd.DataFrame:
+    """Per key: count, mean/std of f0 and of the text length. Cost proxies for the simulator
+    (W3: post length drives language-id and sentiment cost; W2: comment length drives tokenizing).
+    """
+    return con.sql(f"""
+        SELECT key, count(*) AS count,
+               avg(f0) AS f0_mean, coalesce(stddev_pop(f0), 0) AS f0_std,
+               avg(coalesce(length(text), 0)) AS text_len_mean,
+               coalesce(stddev_pop(coalesce(length(text), 0)), 0) AS text_len_std
+        FROM read_parquet('{trace}') GROUP BY key ORDER BY count DESC, key
+        """).df()
+
+
 def zipf_fit(counts_desc: np.ndarray, max_rank: int = 1000) -> float:
     """Least-squares slope of log(count) on log(rank) over the head (ranks 1..max_rank), as an
     exponent s. Descriptive only: a straight line is not a test that the data is Zipf."""
@@ -203,6 +216,8 @@ def run(trace: Path, out_dir: Path, epochs_dir: Path, epoch_s: int | None = None
     ec = epoch_counts(con, trace, epoch_s * 1000)
     ec_path = epochs_dir / f"{trace.stem}_e{epoch_s}s.parquet"
     ec.to_parquet(ec_path, index=False)
+    ks_path = epochs_dir / f"{trace.stem}_keystats.parquet"
+    key_stats(con, trace).to_parquet(ks_path, index=False)
     t0, t1 = con.sql(
         f"SELECT min(eventTime), max(eventTime) FROM read_parquet('{trace}')"
     ).fetchall()[0]
@@ -239,6 +254,7 @@ def run(trace: Path, out_dir: Path, epochs_dir: Path, epoch_s: int | None = None
         "hourly_churn_p90": float(ch["churn"].quantile(0.9)) if len(ch) else None,
         "out_of_order": meta.get("out_of_order"),
         "epoch_counts_file": str(ec_path),
+        "key_stats_file": str(ks_path),
     }
     plot_rank_frequency(key_tot, epoch_rank_share(ec), s_fit, label, out_dir / "key_share.png")
     plot_topk(tk, t0, label, epoch_s, out_dir / "topk_share.png")
