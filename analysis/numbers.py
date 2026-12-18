@@ -217,6 +217,10 @@ def main():
         for v, tag in (("pace_c", "DayCvs"), ("pace_abc", "DayAbcvs")):
             sub = w2[w2.policy.isin([v, "checkco", "pkg", "dchoices", "wchoices", "shuffle"])]
             per_policy(m, tag, sub.replace({"policy": {v: "pace"}}))
+    chk = _load("e1_real_w23_peak")
+    if chk is not None:
+        w = chk[(chk.trace == "w2_wiki_e10s") & (chk.cost_model.fillna("uniform") == "uniform")]
+        per_policy(m, "CheckWiki", w[w.P == 16], tests=False)
     for f in ("g2_forecast.json",):
         fp = Path("docs/eda") / f
         if fp.exists():

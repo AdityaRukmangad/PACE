@@ -12,7 +12,7 @@ G0 & a real workload has $\lambda_{\mathrm{hash}}\ge2$ at $P=16$ & \textbf{passe
 G1 & measured per-key cost CV $\ge0.3$ on a real workload & \textbf{not measured}; proxies 0.31--0.88 (W1 fare, W2 comment length); E5 uses synthetic cost \\
 G2 & forecast MAE (blend) $\le0.8\times$ EWMA MAE on W1 & \textbf{fails}: \GtwoRatio{} (60\,s), \GtwoRatioCoarse{} (15\,min); forecast claim withdrawn \\
 G3 & PACE meets the SLO with $\le0.8\times$ the fan-out of D-Choices/CheckCo & \textbf{passes} vs.\ D-Choices* and PKG (\NumGridGthreeDchoices{}, \NumGridGthreePkg{}); \textbf{fails} vs.\ CheckCo* (\NumGridGthreeCheckco{}) \\
-G4 & some baseline beats PACE everywhere & W4: on attainment alone round-robin (B3) and local-global (B2, upper bound) do; no baseline does on attainment \emph{and} fan-out. Real W2: W-Choices* does, on both (\S\ref{sec:e1}) \\
+G4 & some baseline beats PACE everywhere & W4: on attainment alone round-robin (B3) and local-global (B2, upper bound) do; no baseline does on attainment \emph{and} fan-out. Real W2 (2\,h, mean-sized): W-Choices* does, on both (\S\ref{sec:e1}); after the revision (24\,h, peak-sized) it attains more at about 2.7 times PACE-C's partials (\S\ref{sec:e1day}) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -24,6 +24,7 @@ G3 fails against CheckCo*: where both meet the target, CheckCo* splits only the 
 \item With per-key cost close to uniform, at $P\le8$ (and $P=16$ at $s=0.8$), a CheckCo-style planner that splits only keys above a worker's mean load meets the SLO with the fewest partials.
 \item With uneven per-key cost, plan on measured cost: count-based partitioners lose the SLO already at cost CV 0.5 (\S\ref{sec:e5}).
 \item At high skew and high parallelism ($s\ge1.2$, $P\ge32$) none of the key-splitting policies we ran meets a 0.9 attainment target; round-robin with a full merge does, at thousands of extra partials per window.
-\item At low per-worker rates (tens of records per worker per window, as on W2), per-record balancing (W-Choices, PKG, round-robin) beats any per-window plan; PACE's formulation needs enough records per window for its forecast and cap model to hold.
+\item At low per-worker rates (tens of records per worker per window, as on W2), a per-window plan alone loses to per-record balancing; letting the records of a split key choose among the key's holders recovers most of the gap at a fraction of W-Choices' partials.
+\item Size capacity for the daily peak when evaluating: sizing for the mean window turns diurnal traces into a capacity test that no partitioner passes.
 \item Hash partitioning and static salting are unusable at load 0.75 once $s\ge1$ or $P\ge16$.
 \end{itemize}
