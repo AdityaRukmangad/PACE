@@ -28,6 +28,7 @@ packages = ["ingest", "sim", "analysis", "correctness", "experiments"]
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]
 addopts = "-q"
+filterwarnings = ["error"]
 
 [tool.ruff]
 line-length = 100
