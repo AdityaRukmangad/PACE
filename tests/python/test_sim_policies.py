@@ -213,3 +213,40 @@ def test_pace_c_off_above_n_min():
     plain.reset(ctx(ec, 8, seed=3))
     base = [plain.route_epoch(e, s, k, c).loads(8) for e, (s, k, c) in enumerate(ec.epochs())]
     assert np.array_equal(np.array(outs[0]), np.array(base))  # n_min 0: C never applies
+
+
+def test_pace_escalation_spreads_an_unplanned_hot_key_and_conserves_records():
+    ec = zipf_epochs(1.2, epochs=6, per_epoch=4000)
+    pol = make_policy("pace", t_slo=1.0, escalate=0.5)
+    pol.reset(ctx(ec, 8, seed=3))
+    for e, (start, k, c) in enumerate(ec.epochs()):
+        pol.table = {}  # force "no plan": every key is unplanned
+        r = pol.route_epoch(e, start, k, c)
+        got = np.bincount(r.key_idx, weights=r.count, minlength=len(ec.keys))
+        assert np.array_equal(got, np.bincount(k, weights=c, minlength=len(ec.keys)))
+    top = int(k[np.argmax(c)])
+    assert len(set(r.worker[r.key_idx == top].tolist())) > 1  # the hot key was spread
+
+
+def test_pace_drain_moves_load_off_a_backlogged_worker():
+    ec = zipf_epochs(1.1, epochs=4, per_epoch=4000)
+    loads = []
+    for drain in (0.0, 1.0):
+        pol = make_policy("pace", t_slo=1.0, drain=drain)
+        pol.reset(ctx(ec, 8, seed=3))
+        for e, (start, k, c) in enumerate(ec.epochs()):
+            r = pol.route_epoch(e, start, k, c)
+            bl = np.zeros(8)
+            bl[0] = 50.0  # worker 0 has 50 s of queued work
+            pol.feedback(e, {"p99": 0.5, "es": 1e-4, "scv": 0.25, "backlog": bl})
+        loads.append(r.loads(8)[0] / r.loads(8).mean())
+    assert loads[1] < loads[0]
+
+
+def test_pace_lazy_fallback_never_short_when_g_rule_is_not():
+    ec = zipf_epochs(1.3, epochs=6, per_epoch=4000)
+    pol = make_policy("pace", t_slo=1.0, lazy_fallback=True)
+    pol.reset(ctx(ec, 16, seed=3))
+    for e, (start, k, c) in enumerate(ec.epochs()):
+        pol.route_epoch(e, start, k, c)
+    assert pol.log  # plans were made

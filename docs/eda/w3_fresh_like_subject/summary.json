@@ -1,0 +1,30 @@
+{
+  "trace": "w3_fresh_like_subject.parquet",
+  "workload": "W3",
+  "key": "like_subject",
+  "synthetic": false,
+  "epoch_s": 10,
+  "n_events": 5583528,
+  "n_keys": 1174753,
+  "duration_h": 5.650530833333334,
+  "mean_rate_eps": 274.483945977347,
+  "top1_share": 0.001445143643946981,
+  "top10_share": 0.010125318615756919,
+  "top100_share": 0.04713041646786763,
+  "zipf_head_slope": 0.5479531305416487,
+  "epoch_top1_share_median": 0.00315955766192733,
+  "epoch_top1_share_weighted_mean": 0.0034118213430648146,
+  "epochs": 2035,
+  "epoch_events_median": 2872.0,
+  "hourly_churn_median": 0.6486486486486487,
+  "hourly_churn_p90": 0.6927546138072453,
+  "out_of_order": {
+    "basis": "exact receive order (file, q)",
+    "fraction": 0.0,
+    "lateness_s_max": null,
+    "lateness_s_p50": null,
+    "lateness_s_p99": null
+  },
+  "epoch_counts_file": "data/epochs/w3_fresh_like_subject_e10s.parquet",
+  "key_stats_file": "data/epochs/w3_fresh_like_subject_keystats.parquet"
+}

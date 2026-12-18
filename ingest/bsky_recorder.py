@@ -183,10 +183,21 @@ def main(argv: list[str] | None = None) -> None:
         metavar="H",
         help="replay the last H hours (ending 10 min ago) from the Jetstream cursor",
     )
+    p.add_argument(
+        "--replay-from",
+        metavar="ISO",
+        help="replay a past window starting at this UTC time (with --replay-hours)",
+    )
+    p.add_argument("--replay-hours", type=float, default=24.0)
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     kw = {}
-    if a.replay_last:
+    if a.replay_from:
+        from datetime import datetime
+
+        t0 = datetime.fromisoformat(a.replay_from.replace("Z", "+00:00")).timestamp()
+        kw = dict(since_us=int(t0 * 1e6), until_us=int((t0 + a.replay_hours * 3600) * 1e6))
+    elif a.replay_last:
         until = int((time.time() - 600) * 1e6)
         kw = dict(since_us=until - int(a.replay_last * 3600e6), until_us=until)
     n = asyncio.run(record_async(a.out, load_salt(a.salt_file), a.hours, url=a.url, **kw))

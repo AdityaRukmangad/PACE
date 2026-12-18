@@ -1,0 +1,14 @@
+name: tune_v4_w2
+notes: >
+  TUNING (not an evaluation) of PACE v4 (v3 + pooled margin) on hours 0-12 of the 24 h W2 replay (tuning segment).
+workloads:
+  - {kind: file, path: data/epochs/w2_24h_wiki_e10s.parquet, epoch_s: 10, from_s: 0, to_s: 43200}
+policies:
+  - {id: v4_e0p25, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, lazy_fallback: true, balance: true, pooled_margin: true, escalate: 0.25}}
+  - {id: v4g_e0p25, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, balance: true, pooled_margin: true, escalate: 0.25}}
+  - {id: v4_e1p0, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, lazy_fallback: true, balance: true, pooled_margin: true, escalate: 1.0}}
+  - {id: v4g_e1p0, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, balance: true, pooled_margin: true, escalate: 1.0}}
+P: [8, 32]
+seeds: [1]
+eval: {load: 0.75, load_ref: p95, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}

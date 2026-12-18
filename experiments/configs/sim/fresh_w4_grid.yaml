@@ -1,0 +1,15 @@
+name: fresh_w4_grid
+notes: >
+  FRESH EVALUATION (never-used seeds 4-5) of the regime grid: W4 synthetic, hot set reshuffled
+  every 30 min, uniform cost, 1.5 h runs, first 30 min warm-up. PACE-2 frozen on tuning data.
+workloads:
+  - kind: w4
+    zipf: {s: [0.8, 1.0, 1.2, 1.4], n_keys: 100000, rate: 2000, duration_s: 5400, drift_period_s: 1800, drift_mode: shuffle, cost_cv: 0.0}
+    epoch_s: 10
+policies: [hash, salting, local_global, shuffle, pkg, dchoices, wchoices, checkco, pace,
+           {id: pace_lazy, policy: pace, kw: {lazy_split: true}},
+           {id: pace2, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, escalate: 1.0, balance: true, pooled_margin: true, slo_setpoint: 0.9}}]
+P: [4, 8, 16, 32, 64]
+seeds: [4, 5]
+eval: {load: 0.75, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}

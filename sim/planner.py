@@ -23,6 +23,8 @@ class PlannerParams:
     chi: float = 0.2
     delta: float = 0.05
     lazy: bool = False  # s_k = ceil(ℓ/C) (Prop 2 lower bound) + repair, instead of ceil(ℓ/g)
+    balance: bool = False  # unsplit tracked keys go to the least-loaded worker (LPT), not their
+    #   hash worker: a move costs no partials, since plans change only at window boundaries
 
 
 @dataclass
@@ -80,6 +82,11 @@ def plan(
     def place_key(k: str) -> None:
         sk = s[k]
         piece = loads[k] / sk
+        if sk == 1 and params.balance:
+            w = min(range(p), key=lambda i: (rho[i], i))
+            holders[k] = [w]
+            rho[w] += piece
+            return
         if sk == 1 and rho[hash_worker[k]] + piece <= cap:
             holders[k] = [hash_worker[k]]
             rho[hash_worker[k]] += piece

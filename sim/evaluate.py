@@ -120,7 +120,8 @@ def evaluate(
             es = float(svc.mean())
             row.update({"p50": float(np.median(resp)), "p99": p99, "slo_ok": p99 <= t_slo,
                         "backlog_max": float(backlog.max())})  # fmt: skip
-            pol.feedback(e, {"p99": p99, "es": es, "scv": float(svc.var() / es**2)})
+            pol.feedback(e, {"p99": p99, "es": es, "scv": float(svc.var() / es**2),
+                             "backlog": backlog.copy()})  # fmt: skip
             if e >= cfg.eval_from:
                 lat_pool.append(
                     rng.choice(resp, size=min(cfg.lat_sample, resp.size), replace=False)

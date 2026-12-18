@@ -12,6 +12,7 @@ round-robin to S sources (sources see uniform 1/S samples, spec §5.2). ``unit =
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from dataclasses import dataclass, field
 
@@ -408,6 +409,15 @@ class PaceConfig:
     point_loads: bool = False  # B: place on point forecasts; the margin is per worker (A)
     per_record: bool = False  # C: records of a split key go to the least-loaded holder
     n_min: float = float("inf")  # C applies while forecast records per worker per window < n_min
+    # Second revision (fresh-data evaluation; tuned on the diagnostic trace and tuning segments)
+    drain: float = 0.0  # D: worker backlog (s of work) / epoch * drain is pre-assigned load
+    escalate: float = 0.0  # E: a single-holder key whose in-window count, estimated from a
+    #   source's local count x S, exceeds escalate x (forecast records per worker) is spread:
+    #   its remaining records go to the source's least-loaded worker (0 = off)
+    lazy_fallback: bool = False  # L: lazy piece count; if the plan is short, the g rule
+    balance: bool = False  # P: least-loaded (LPT) placement of unsplit tracked keys
+    pooled_margin: bool = False  # M: per-key margins scaled by sqrt(sum m^2)/sum m, so the total
+    #   margin is that of a sum of independent errors, not the sum of per-key quantiles
 
 
 MODES = {
@@ -438,7 +448,9 @@ class PacePolicy(Policy):
             eta=c.eta if c.stickiness else 0.0,
             chi=c.chi if c.churn_limit else 1.0,
             lazy=c.lazy_split,
+            balance=c.balance,
         )
+        self.params_lazy = dataclasses.replace(self.params, lazy=True)
         # without an SLO (latency not modelled) the SLO modes fall back to the fixed-ε cap
         use_slo = c.slo and c.t_slo is not None
         self.ctrl = (
@@ -474,7 +486,13 @@ class PacePolicy(Policy):
             key=lambda k: -upper[k] * (self.cost_table[self.key_pos[k]] if self.cfg.cost else 1),
         )
         hot = hot[: self.cfg.k]
-        src = point if self.cfg.point_loads else upper
+        if self.cfg.pooled_margin:
+            m = {k: max(0.0, upper[k] - point.get(k, 0.0)) for k in hot}
+            tot_m = sum(m.values())
+            f = math.sqrt(sum(v * v for v in m.values())) / tot_m if tot_m > 0 else 0.0
+            src = {k: point.get(k, 0.0) + f * m[k] for k in hot}
+        else:
+            src = point if self.cfg.point_loads else upper
         loads = {k: self._util(src[k], self.key_pos[k]) for k in hot}
         scale = r_hat / self.prev_total if self.prev_total else 1.0
         cold = (self.prev_cold * scale).tolist()
@@ -491,7 +509,16 @@ class PacePolicy(Policy):
             cap = finite_sample_cap(cap, self._util(1.0, None), self.cfg.fs_z)
         self._n_per_worker = r_hat / self.p
         hw = {k: int(self.hw[self.key_pos[k]]) for k in hot}
-        pl = plan(loads, cold, self.p, cap, self.prev, hw, self.params, total=total)
+        if self.cfg.drain > 0 and self._stats and "backlog" in self._stats:
+            bl = np.asarray(self._stats["backlog"], float) / self.ctx.epoch_s * self.cfg.drain
+            cold = (np.asarray(cold, float) + bl).tolist()
+            total += float(bl.sum())
+        if self.cfg.lazy_fallback:
+            pl = plan(loads, cold, self.p, cap, self.prev, hw, self.params_lazy, total=total)
+            if pl.short:
+                pl = plan(loads, cold, self.p, cap, self.prev, hw, self.params, total=total)
+        else:
+            pl = plan(loads, cold, self.p, cap, self.prev, hw, self.params, total=total)
         self.log.append(
             {
                 "start": start,
@@ -525,7 +552,9 @@ class PacePolicy(Policy):
             else None
         )
         self._plan(start)
-        if self.cfg.per_record and self._n_per_worker < self.cfg.n_min:
+        if self.cfg.escalate > 0:
+            res = self._route_per_record(e, key_idx, count, escalate=True)
+        elif self.cfg.per_record and self._n_per_worker < self.cfg.n_min:
             res = self._route_per_record(e, key_idx, count)
         else:
             res = _route_with_table(self.table, self.hw, key_idx, count)
@@ -543,30 +572,41 @@ class PacePolicy(Policy):
             res.info = self.log[-1]
         return res
 
-    def _route_per_record(self, e, key_idx, count) -> EpochResult:
+    def _route_per_record(self, e, key_idx, count, escalate: bool = False) -> EpochResult:
         """C: records in random arrival order, round-robin over S sources; each source keeps
         its own cost-weighted send counts for the current window (as the choice baselines
         keep local counts). A split key's record goes to the holder with the lowest local
         load; an unsplit key's record goes to its planned (or hashed) worker."""
-        n_units = count.astype(np.int64)
+        n = int(count.sum())
+        unit = max(1, math.ceil(n / 20_000))  # as the choice baselines: at most 20 000 units
+        n_units = -(-count.astype(np.int64) // unit)
         uk = np.repeat(key_idx, n_units)
+        size = np.full(uk.size, unit, dtype=np.int64)
+        last = np.cumsum(n_units) - 1
+        size[last] = count - (n_units - 1) * unit
         order = np.random.default_rng([self.ctx.seed, e, 7]).permutation(uk.size)
-        uk = uk[order].tolist()
+        uk, size = uk[order].tolist(), size[order].tolist()
         s_n, p = self.ctx.sources, self.p
         local = [[0.0] * p for _ in range(s_n)]
+        seen = [dict() for _ in range(s_n)]
+        thr = self.cfg.escalate * self._n_per_worker if escalate else float("inf")
         cw = self.cost_table if self.cfg.cost else np.ones(len(self.cost_table))
         acc: dict[int, int] = {}
-        for i, k in enumerate(uk):
+        for i, (k, sz) in enumerate(zip(uk, size, strict=True)):
             tgt = self.table.get(k)
-            loc = local[i % s_n]
-            if not tgt:
-                w = int(self.hw[k])
-            elif len(tgt) == 1:
-                w = tgt[0]
-            else:
+            src = i % s_n
+            loc = local[src]
+            if tgt and len(tgt) > 1:
                 w = min(tgt, key=lambda x: loc[x])
-            loc[w] += cw[k]
-            acc[k * p + w] = acc.get(k * p + w, 0) + 1
+            else:
+                w = tgt[0] if tgt else int(self.hw[k])
+                if escalate:
+                    c_seen = seen[src].get(k, 0) + sz
+                    seen[src][k] = c_seen
+                    if c_seen * s_n > thr:
+                        w = min(range(p), key=lambda x: loc[x])
+            loc[w] += cw[k] * sz
+            acc[k * p + w] = acc.get(k * p + w, 0) + sz
         kw = np.fromiter(acc.keys(), dtype=np.int64, count=len(acc))
         cnt = np.fromiter(acc.values(), dtype=np.int64, count=len(acc))
         return EpochResult(kw // p, kw % p, cnt)

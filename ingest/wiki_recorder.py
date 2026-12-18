@@ -224,12 +224,23 @@ def main(argv: list[str] | None = None) -> None:
         metavar="H",
         help="replay the last H hours (ending 10 min ago) instead of recording live",
     )
+    p.add_argument(
+        "--replay-from",
+        metavar="ISO",
+        help="replay a past window starting at this UTC time (with --replay-hours)",
+    )
+    p.add_argument("--replay-hours", type=float, default=24.0)
     a = p.parse_args(argv)
     if not a.contact:
         raise SystemExit("a contact (email or URL) is required: --contact or $PACE_UA_CONTACT")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     kw = {}
-    if a.replay_last:
+    if a.replay_from:
+        from datetime import datetime
+
+        t0 = datetime.fromisoformat(a.replay_from.replace("Z", "+00:00")).timestamp()
+        kw = dict(since_ms=int(t0 * 1000), until_ms=int((t0 + a.replay_hours * 3600) * 1000))
+    elif a.replay_last:
         until = int((time.time() - 600) * 1000)
         kw = dict(since_ms=until - int(a.replay_last * 3600_000), until_ms=until)
         log.info("replaying %s .. %s", *(time.strftime("%Y-%m-%dT%H:%M:%SZ",

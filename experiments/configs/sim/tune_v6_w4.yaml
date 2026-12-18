@@ -1,0 +1,14 @@
+name: tune_v6_w4
+notes: >
+  TUNING (not an evaluation) of PACE v6 (lazy with fallback, setpoint) on the W4 tuning seed 101 (never evaluated). Synthetic.
+workloads:
+  - kind: w4
+    zipf: {s: [0.8, 1.2, 1.4], n_keys: 100000, rate: 2000, duration_s: 5400, drift_period_s: 1800, drift_mode: shuffle, cost_cv: 0.0}
+    epoch_s: 10
+policies:
+  - {id: v6lf_b0p9, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, balance: true, pooled_margin: true, escalate: 1.0, lazy_fallback: true, slo_setpoint: 0.9}}
+  - {id: v6lf_b1p0, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, balance: true, pooled_margin: true, escalate: 1.0, lazy_fallback: true, slo_setpoint: 1.0}}
+P: [8, 32]
+seeds: [101]
+eval: {load: 0.75, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}

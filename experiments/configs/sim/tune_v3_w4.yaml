@@ -1,0 +1,17 @@
+name: tune_v3_w4
+notes: >
+  TUNING (not an evaluation) of PACE v3 (v2 + LPT placement) on the W4 tuning seed 101 (never evaluated). Synthetic.
+workloads:
+  - kind: w4
+    zipf: {s: [0.8, 1.2, 1.4], n_keys: 100000, rate: 2000, duration_s: 5400, drift_period_s: 1800, drift_mode: shuffle, cost_cv: 0.0}
+    epoch_s: 10
+policies:
+  - {id: v3_e0p25, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, lazy_fallback: true, balance: true, escalate: 0.25}}
+  - {id: v3b_e0p25, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, lazy_fallback: true, balance: true, escalate: 0.25, point_loads: true}}
+  - {id: v3_e0p5, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, lazy_fallback: true, balance: true, escalate: 0.5}}
+  - {id: v3b_e0p5, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, lazy_fallback: true, balance: true, escalate: 0.5, point_loads: true}}
+  - {id: v3n_e0p25, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, balance: true, escalate: 0.25}}
+P: [8, 32]
+seeds: [101]
+eval: {load: 0.75, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}
