@@ -21,3 +21,22 @@ Table~\ref{tab:e1} and Fig.~\ref{fig:e1} report the three real workloads at $P=1
 \textbf{W1 (NYC ride-hailing).} \WoneParagraph{}
 
 \textbf{Gate G2 (forecast).} On the W1 tuning segment the seasonal blend's error is \GtwoRatio{} of EWMA's at 60\,s epochs and \GtwoRatioCoarse{} at 15\,min (threshold 0.8). G2 fails, so we withdraw the claim that the forecaster helps. The synthetic ablation (E4) agrees: the margin carries PACE, not the seasonal term.
+
+\subsection{Low-rate revision on 24\,h replays}\label{sec:e1day}
+The W2 loss led us to revise PACE. To tune the revision without touching the evaluation data, we replayed the most recent 24\,h of both streams from their archives (EventStreams' \texttt{since} parameter and Jetstream's cursor). The Wikimedia replay delivered 35 events/s, the same rate as the live recording. We fixed the protocol before the first run (docs/decisions.md): tune on hours 0--12, freeze the parameters, and score hours 12--24. We tried three changes:
+\begin{itemize}
+\item \emph{A, finite-sample cap.} A worker at utilisation $\rho$ receives about $\rho/u$ records per window, where $u$ is the utilisation of one record. The plan keeps $\rho+z\sqrt{\rho u}\le C$, which lowers the cap when there are few records per window and leaves it unchanged when there are many.
+\item \emph{B, per-worker margin.} Pieces are placed on point forecasts, so the margin comes from A rather than from per-key upper quantiles.
+\item \emph{C, per-record choice among holders.} When the forecast gives fewer than $n_{\min}$ records per worker per window, each record of a split key goes to whichever of the key's planned holders has the lowest load in its source's local count. Unsplit keys are routed as planned, so fan-out is unchanged. C is implemented in the simulator only; the Flink router does not have it yet.
+\end{itemize}
+Two deviations from the protocol were made on the tuning segment and are disclosed. (i) Over 24\,h both traces are diurnal: W3's busiest hour carries 2.2 times the load of its quietest. Sizing capacity for the mean window therefore overloaded every policy, so we applied the W1 rule (capacity sized for the 95th-percentile window) to all 24\,h runs. (ii) A and B did not beat PACE at any $z$, so stage 2 also tuned C on its own (PACE-C). The selected values are $z=3$ and $n_{\min}=100$. W2 runs use 3 seeds; the W3 control uses 1 seed because of run time.
+
+\begin{table*}[t]
+\caption{Low-rate revision, hours 12--24 of the 24\,h replays (parameters frozen on hours 0--12; capacity sized for the 95th-percentile window): SLO attainment / extra partials per window at $P=8,16,32$.}\label{tab:e1day}
+\centering\scriptsize\setlength{\tabcolsep}{2.5pt}
+\input{tables/e1_24h_paper}
+\end{table*}
+
+\textbf{Results (Table~\ref{tab:e1day}).} On W2 keyed by wiki at $P=16$, PACE-C attains \NumDayWikiPaceCSlo{} with \NumDayWikiPaceCFan{} extra partials, against \NumDayWikiPaceSlo{} with \NumDayWikiPaceFan{} for PACE. That is higher attainment with no more partials. W-Choices* attains \NumDayWikiWchoicesSlo{}, and PACE-C needs \NumDayWikiCFanRatioWchoices{} of its partials; round-robin attains \NumDayWikiShuffleSlo{}. Adding A and B (PACE-ABC, \NumDayWikiPaceAbcSlo{}) helps mainly at $P=32$ and costs more partials; A and B on their own (PACE-AB, \NumDayWikiPaceAbSlo{}) add partials for little gain. Across the W2 workloads, $P$ and seeds, PACE-C beats D-Choices* by \NumDayCvsVsDchoicesDiff{} ($p_{\mathrm{Holm}}=\NumDayCvsVsDchoicesP{}$) and CheckCo* by \NumDayCvsVsCheckcoDiff{}. It trails W-Choices* by \NumDayCvsVsWchoicesDiff{} and round-robin by \NumDayCvsVsShuffleDiff{}, both of which use several times the partials. Keyed by page title, PACE-C (\NumDayTitlePaceCSlo{}) still trails PKG and D-Choices* (\NumDayTitlePkgSlo{}, \NumDayTitlePkgFan{} extra partials): two-choice balancing of every record beats splitting a few keys when no key is large. On the W3 control at 251 events/s every policy attains at least 0.96, hashing included, and PACE does not split.
+
+\textbf{What changed the W2 result.} Two things, which we separate in \S\ref{sec:e1check}: capacity sized for the daily peak instead of the mean, and per-record choice among a split key's holders (C). The first is a property of the evaluation, not of PACE. The second is a design change, and it moves PACE towards the per-record balancers it was compared with.

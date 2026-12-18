@@ -551,10 +551,78 @@ def fig_e1():
     (TAB_TEX / "e1_paper.tex").write_text(tex, encoding="utf-8")
 
 
+# ------------------------------------------------- E1 low-rate revision (24 h replays, hours 12-24)
+DAY_LABEL = {  # (experiment, trace, cost model) -> (label, macro tag)
+    ("e1_real_24h_w2", "w2_24h_wiki_e10s_from41400s_to86400s", "uniform"): ("W2 wiki", "DayWiki"),
+    ("e1_real_24h_w2", "w2_24h_wiki_title_e10s_from41400s_to86400s", "uniform"): (
+        "W2 wiki:title",
+        "DayTitle",
+    ),
+    ("e1_real_24h_w2", "w2_24h_wiki_e10s_from41400s_to86400s", "keystats"): (
+        "W2 wiki, cost proxy",
+        "DayWikiCost",
+    ),
+    ("e1_real_24h_w3", "w3_24h_like_subject_e10s_from41400s_to86400s", "uniform"): (
+        "W3 likes (control)",
+        "DayLikes",
+    ),
+}
+DAY_POLICIES = ["pace", "pace_ab", "pace_abc", "pace_c", "pace_lazy", "checkco", "pkg",
+                "dchoices", "wchoices", "shuffle", "local_global", "hash"]  # fmt: skip
+
+
+def load_day() -> pd.DataFrame | None:
+    frames = []
+    for exp in ("e1_real_24h_w2", "e1_real_24h_w3"):
+        x = _load(exp)
+        if x is not None:
+            frames.append(x.assign(exp=exp))
+    if not frames:
+        return None
+    d = pd.concat(frames, ignore_index=True)
+    key = list(zip(d.exp, d.trace, d.cost_model.fillna("uniform"), strict=True))
+    d["label"] = [DAY_LABEL.get(k, (f"{k[1]} {k[2]}", "DayX"))[0] for k in key]
+    d["tag"] = [DAY_LABEL.get(k, ("", "DayX"))[1] for k in key]
+    d["workload"] = d["label"]
+    return d
+
+
+def fig_e1_day():
+    d = load_day()
+    if d is None:
+        return
+    order = [v[0] for v in DAY_LABEL.values() if v[0] in set(d.label)]
+    summary_table(d, ["label", "P"], "e1_24h_summary", "E1 low-rate revision, hours 12-24 of "
+                  "the 24 h replays: mean ± 95 % CI over seeds (W3: 1 seed).")  # fmt: skip
+    w2 = d[d.exp == "e1_real_24h_w2"]
+    for v in ("pace_c", "pace_abc"):
+        tests_table(w2[w2.policy.isin([v, *[p for p in DAY_POLICIES if not p.startswith("pace")]])]
+                    .replace({"policy": {v: "pace"}}), f"e1_24h_tests_{v}",
+                    f"E1 24 h, W2: {v} vs each baseline, paired over (workload, P, seed).")  # fmt: skip
+    t = d.groupby(["policy", "label", "P"])[["slo_attainment", "fanout_extra_mean"]].mean()
+    lines = []
+    for pol in [p for p in DAY_POLICIES if p in set(d.policy)]:
+        cells = []
+        for lab in order:
+            for p in (8, 16, 32):
+                if (pol, lab, p) in t.index:
+                    a, f = t.loc[(pol, lab, p)]
+                    cells.append(f"{a:.2f}/{f:.0f}" if f >= 10 else f"{a:.2f}/{f:.1f}")
+                else:
+                    cells.append("--")
+        lines.append(f"{style(pol)[0]} & " + " & ".join(cells) + r" \\")
+    head1 = " & ".join(f"\\multicolumn{{3}}{{c}}{{{lab}}}" for lab in order)
+    head2 = " & ".join(["$8$ & $16$ & $32$"] * len(order))
+    tex = ("\\begin{tabular}{@{}l" + "ccc" * len(order) + "@{}}\n\\toprule\n & " + head1
+           + r" \\" + "\n$P$ & " + head2 + r" \\" + "\n\\midrule\n" + "\n".join(lines)
+           + "\n\\bottomrule\n\\end{tabular}\n")  # fmt: skip
+    (TAB_TEX / "e1_24h_paper.tex").write_text(tex, encoding="utf-8")
+
+
 def main():
     setup()
     done = []
-    for f in (fig_e0, fig_e1, fig_e2e3, fig_e4, fig_e5, fig_e6, fig_e7, fig_e10):
+    for f in (fig_e0, fig_e1, fig_e1_day, fig_e2e3, fig_e4, fig_e5, fig_e6, fig_e7, fig_e10):
         try:
             f()
             done.append(f.__name__)

@@ -20,6 +20,9 @@ GRID = "#e6e6e6"
 POLICY_STYLE = {  # policy id -> (label, colour, marker)
     "pace": ("PACE", SLOTS[0], "o"),
     "pace_lazy": ("PACE-lazy", "#1757ac", "*"),  # same family as PACE, told apart by dash+marker
+    "pace_ab": ("PACE-AB", "#5598e7", "p"),  # low-rate revision variants (simulator only)
+    "pace_abc": ("PACE-ABC", "#1757ac", "h"),
+    "pace_c": ("PACE-C", "#0b3d91", "D"),
     "checkco": ("CheckCo*", SLOTS[1], "s"),
     "pkg": ("PKG", SLOTS[2], "^"),
     "dchoices": ("D-Choices*", SLOTS[3], "v"),

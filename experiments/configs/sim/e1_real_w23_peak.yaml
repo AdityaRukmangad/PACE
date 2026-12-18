@@ -1,0 +1,19 @@
+name: e1_real_w23_peak
+notes: >
+  Check: the 2 h W2/W3 recordings (e1_real_w23) re-run with capacity sized for the
+  95th-percentile window (the rule adopted for W1 and the 24 h traces), plus the low-rate
+  variants with parameters frozen on the 24 h tuning segment (never tuned on these data).
+workloads:
+  - {kind: file, path: data/epochs/w2_wiki_e10s.parquet, epoch_s: 10}
+  - {kind: file, path: data/epochs/w2_wiki_title_e10s.parquet, epoch_s: 10}
+  - {kind: file, path: data/epochs/w3_like_subject_e10s.parquet, epoch_s: 10}
+  - {kind: file, path: data/epochs/w2_wiki_e10s.parquet, epoch_s: 10, cost: keystats, cost_col: text_len_mean}
+policies: [hash, salting, local_global, shuffle, pkg, dchoices, wchoices, checkco, pace,
+           {id: pace_lazy, policy: pace, kw: {lazy_split: true}},
+           {id: pace_ab, policy: pace, kw: {fs_z: 3.0, point_loads: true}},
+           {id: pace_abc, policy: pace, kw: {fs_z: 3.0, point_loads: true, per_record: true, n_min: 100}},
+           {id: pace_c, policy: pace, kw: {per_record: true, n_min: 100}}]
+P: [8, 16, 32]
+seeds: [1, 2, 3]
+eval: {load: 0.75, load_ref: p95, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}

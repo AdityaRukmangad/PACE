@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from analysis.figures import NOT_SPLITTER, RES, _load, cheapest_meeting, load_real
+from analysis.figures import NOT_SPLITTER, RES, _load, cheapest_meeting, load_day, load_real
 from analysis.stats import paired_vs
 
 OUT_TEX = Path("paper/numbers.tex")
@@ -204,6 +204,19 @@ def main():
             per_policy(m, tag, g[g.P == 16], tests=False)
             per_policy(m, f"{tag}All", g)
         per_policy(m, "Real", real[~real.tag.isin(["RealWoneMean", "RealX"])])
+    day = load_day()
+    if day is not None:
+        for tag, g in day.groupby("tag"):
+            per_policy(m, tag, g[g.P == 16], tests=False)
+            per_policy(m, f"{tag}All", g, tests=False)
+        wiki16 = day[(day.tag == "DayWiki") & (day.P == 16)]
+        per_policy(m, "DayWikiC", wiki16[wiki16.policy != "pace"].replace(
+            {"policy": {"pace_c": "pace"}}), tests=False)  # fmt: skip
+        w2 = day[day.exp == "e1_real_24h_w2"]
+        per_policy(m, "DayWtwo", w2, tests=False)
+        for v, tag in (("pace_c", "DayCvs"), ("pace_abc", "DayAbcvs")):
+            sub = w2[w2.policy.isin([v, "checkco", "pkg", "dchoices", "wchoices", "shuffle"])]
+            per_policy(m, tag, sub.replace({"policy": {v: "pace"}}))
     for f in ("g2_forecast.json",):
         fp = Path("docs/eda") / f
         if fp.exists():
