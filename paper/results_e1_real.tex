@@ -1,0 +1,23 @@
+\subsection{Real traces (E1)}\label{sec:e1}
+Table~\ref{tab:e1} and Fig.~\ref{fig:e1} report the three real workloads at $P=16$; all $P$ are in the artefact tables. W2 and W3 come from 2\,h recordings (first 30\,min warm-up), so these results are a first look, not a final measurement. W1 scores days 22--28 after a three-day warm-up; the tuning segment (days 15--21) is never scored. Per-key cost is uniform except in the W2 cost-proxy run, which weights each key by its mean comment length (a proxy, not measured work; gate G1 is not measured).
+
+\begin{table*}[t]
+\caption{E1 on real traces at $P=16$: SLO attainment / extra partials per window (mean over 3 seeds of the queue model). W3 likes is the low-skew control.}\label{tab:e1}
+\centering\footnotesize
+\input{tables/e1_paper}
+\end{table*}
+
+\begin{figure*}[t]
+\centering\includegraphics[width=\textwidth]{figures/e1_real.pdf}
+\caption{E1: SLO attainment against extra partials on the real traces at $P=16$. Up and to the left is better.}\label{fig:e1}
+\end{figure*}
+
+\textbf{PACE loses on W2.} On W2 keyed by wiki, PACE attains \NumRealWikiPaceSlo{} with \NumRealWikiPaceFan{} extra partials. W-Choices* attains \NumRealWikiWchoicesSlo{} with \NumRealWikiWchoicesFan{}, and round-robin attains \NumRealWikiShuffleSlo{} with \NumRealWikiShuffleFan{}. W-Choices* therefore matches PACE's fan-out with higher attainment, which is gate G4 on a real trace. Keyed by page title, D-Choices* and PKG attain \NumRealTitleDchoicesSlo{} with \NumRealTitleDchoicesFan{} extra partials, while PACE attains \NumRealTitlePaceSlo{}. Weighting by the cost proxy helps PACE (\NumRealWikiCostPaceSlo{}), and the count-based two-choice baselines drop to \NumRealWikiCostDchoicesSlo{} (D-Choices*) as in E5, but round-robin still leads (\NumRealWikiCostShuffleSlo{}).
+
+\textbf{Why.} At about 30 events/s, a 10\,s window gives each of 16 workers about 19 records. We diagnosed one run (W2 wiki, $P=16$, one seed). The per-key forecasts are dominated by Poisson noise, and the upper-quantile margins make 96\,\% of the plans short of the cap. With an oracle forecast (the true counts of the coming window; diagnostic only, not causal), attainment rises only to 0.79. The minimum-fan-out objective fills workers up to the cap: planned and realised $\lambda$ are both 1.36, at a controller cap of 0.95. This leaves no headroom for arrivals that cluster within a window, which a per-record balancer absorbs as they arrive. Longer windows do not help (60\,s: \NumRealWikiSixtyPaceSlo{}). The formulation therefore assumes enough records per worker and window for the forecast and the cap model to hold. W2 violates this assumption, and we did not tune a fix on a 2\,h recording that has no separate tuning segment.
+
+\textbf{Control (W3 likes).} Keyed by liked post, W3 has no skew above hashing's noise floor (hash $\lambda$ 1.18 against 1.17). PACE correctly does not split (\NumRealLikesPaceFan{} extra partials) and stays at hash level (\NumRealLikesPaceSlo{}). PKG and D-Choices* reach \NumRealLikesPkgSlo{} by choosing between two workers per record, at \NumRealLikesPkgFan{} extra partials.
+
+\textbf{W1 (NYC ride-hailing).} \WoneParagraph{}
+
+\textbf{Gate G2 (forecast).} On the W1 tuning segment the seasonal blend's error is \GtwoRatio{} of EWMA's at 60\,s epochs and \GtwoRatioCoarse{} at 15\,min (threshold 0.8). G2 fails, so we withdraw the claim that the forecaster helps. The synthetic ablation (E4) agrees: the margin carries PACE, not the seasonal term.

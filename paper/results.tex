@@ -1,6 +1,6 @@
 % Results. Every number comes from paper/numbers.tex (analysis/numbers.py); do not type numbers here.
 \section{Results}\label{sec:results}
-All results in this section are from W4 synthetic workloads. SLO attainment is the fraction of scored 10\,s epochs whose p99 latency is within $T$; extra partials are the partial results per window beyond one per key (the merge and state overhead of splitting). Starred baselines are provisional reimplementations (\S\ref{sec:method}).
+Sections~\ref{sec:e0} and~\ref{sec:e1} use real traces; all other results in this section are from W4 synthetic workloads. SLO attainment is the fraction of scored 10\,s epochs whose p99 latency is within $T$; extra partials are the partial results per window beyond one per key (the merge and state overhead of splitting). Starred baselines are provisional reimplementations (\S\ref{sec:method}).
 
 %E0
 \subsection{Simulator fidelity (E0-lite)}\label{sec:e0}
@@ -13,6 +13,8 @@ We replayed one 600\,s W4 trace ($s=1.1$, 20\,000 keys, hot set reshuffled every
 \end{table}
 
 %E2E3
+\input{results_e1_real}
+
 \input{results_e2e3}
 
 %E4

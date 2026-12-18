@@ -35,6 +35,9 @@ class EvalConfig:
     latency: bool = True
     eval_from: int = 0
     lat_sample: int = 2000  # latencies kept per epoch for the pooled p99
+    # capacity reference: "mean" sizes workers so the mean epoch runs at ``load``; "p95" sizes
+    # them for the 95th-percentile epoch (provisioning for the daily peak of diurnal traces)
+    load_ref: str = "mean"
 
 
 def _lognormal(rng, n, cv):
@@ -45,7 +48,10 @@ def _lognormal(rng, n, cv):
 
 
 def time_scale(ec: EpochCounts, cost: np.ndarray, p: int, cfg: EvalConfig) -> float:
-    mass = np.add.reduceat(ec.count * cost[ec.key_idx], ec.offsets[:-1]).mean()
+    per_epoch = np.add.reduceat(ec.count * cost[ec.key_idx], ec.offsets[:-1])
+    if cfg.load_ref not in ("mean", "p95"):
+        raise ValueError(f"load_ref must be mean or p95, not {cfg.load_ref!r}")
+    mass = per_epoch.mean() if cfg.load_ref == "mean" else np.percentile(per_epoch, 95)
     return cfg.load * p * cfg.epoch_s / mass
 
 

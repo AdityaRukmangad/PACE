@@ -456,10 +456,105 @@ def fig_e10():
     summary_table(df, [], "e10_summary", "E10 sensitivity (W4 synthetic): mean ± 95 % CI.")
 
 
+# --------------------------------------------------------------------------- E1 real traces
+REAL_LABEL = {  # (experiment, trace, cost model) -> (label, macro tag)
+    ("e1_real_w1_peak", "w1_nyc_zone_e60s_from1555200s_to2419200s", "uniform"): (
+        "W1 zone (60 s)",
+        "RealWone",
+    ),
+    ("e1_real_w23", "w2_wiki_e10s", "uniform"): ("W2 wiki (10 s)", "RealWiki"),
+    ("e1_real_w23", "w2_wiki_e10s_rebin60s", "uniform"): ("W2 wiki (60 s)", "RealWikiSixty"),
+    ("e1_real_w23", "w2_wiki_e10s", "keystats"): ("W2 wiki, cost proxy", "RealWikiCost"),
+    ("e1_real_w23", "w2_wiki_title_e10s", "uniform"): ("W2 wiki:title", "RealTitle"),
+    ("e1_real_w23", "w3_like_subject_e10s", "uniform"): ("W3 likes (control)", "RealLikes"),
+    # disclosed variant: capacity sized for the mean epoch (overloaded at W1's daily peak)
+    ("e1_real_w1", "w1_nyc_zone_e60s_from1555200s_to2419200s", "uniform"): (
+        "W1 zone, mean-sized",
+        "RealWoneMean",
+    ),
+}
+REAL_MAIN = [v[0] for v in REAL_LABEL.values() if "mean-sized" not in v[0]]
+
+
+def load_real() -> pd.DataFrame | None:
+    frames = []
+    for exp in ("e1_real_w1_peak", "e1_real_w23", "e1_real_w1"):
+        x = _load(exp)
+        if x is not None:
+            frames.append(x.assign(exp=exp))
+    if not frames:
+        return None
+    d = pd.concat(frames, ignore_index=True)
+    key = list(zip(d.exp, d.trace, d.cost_model.fillna("uniform"), strict=True))
+    d["label"] = [REAL_LABEL.get(k, (f"{k[1]} {k[2]}", "RealX"))[0] for k in key]
+    d["tag"] = [REAL_LABEL.get(k, ("", "RealX"))[1] for k in key]
+    d["workload"] = d["label"]  # pairing key for the tests
+    return d
+
+
+def fig_e1():
+    d = load_real()
+    if d is None:
+        return
+    full = d
+    d = d[d.label.isin(REAL_MAIN)]
+    order = [lab for lab in REAL_MAIN if lab in set(d.label)]
+    pols = [p for p in MAIN if p in set(d.policy)]
+    hi = {"pace", "pace_lazy", "checkco", "pkg", "dchoices", "wchoices"}
+    p16 = d[d.P == 16]
+    n = len(order)
+    cols = 3
+    rows = int(np.ceil(n / cols))
+    fig, axs = plt.subplots(rows, cols, figsize=(FULL_W, 2.0 * rows), sharey=True,
+                            gridspec_kw={"hspace": 0.55, "wspace": 0.12})  # fmt: skip
+    for ax, lab in zip(np.atleast_1d(axs).ravel(), order, strict=False):
+        g = p16[p16.label == lab].groupby("policy")[["fanout_extra_mean", "slo_attainment"]].mean()
+        for pol in pols:
+            if pol not in g.index:
+                continue
+            name, col, mk = style(pol)
+            x, y = g.loc[pol, "fanout_extra_mean"] + 1, g.loc[pol, "slo_attainment"]
+            ec = None if mk in ("x", "+", "1", "2", "3", "4") else "white"
+            ax.scatter(x, y, color=col if pol in hi else GREY, marker=mk, s=22, lw=0.4,
+                       edgecolor=ec, zorder=3 if pol in hi else 2, label=name)  # fmt: skip
+        ax.set(xscale="log", title=lab, ylim=(-0.04, 1.04))
+        ax.set_xlabel("extra partials / window + 1 (log)")
+    for ax in np.atleast_1d(axs).ravel()[n:]:
+        ax.axis("off")
+    for ax in np.atleast_1d(axs)[..., 0].ravel() if rows > 1 else [np.atleast_1d(axs)[0]]:
+        ax.set_ylabel("SLO attainment")
+    h, lab = np.atleast_1d(axs).ravel()[0].get_legend_handles_labels()
+    fig.legend(h, lab, loc="upper center", ncol=5, bbox_to_anchor=(0.5, 0.0))
+    fig.suptitle("E1: real traces at P = 16 (mean over 3 seeds of the queue model); grey: other "
+                 "policies", x=0.01, ha="left", y=1.02, fontsize=7.5)  # fmt: skip
+    _save(fig, "e1_real")
+    summary_table(full, ["label", "P"], "e1_summary", "E1 on real traces: mean ± 95 % CI over 3 "
+                  "seeds of the queue model.")  # fmt: skip
+    tests_table(d, "e1_tests", "E1: PACE vs each baseline, SLO attainment, paired over "
+                "(workload, P, seed).")  # fmt: skip
+    # compact paper table: attainment and extra partials at P = 16
+    t = p16.groupby(["policy", "label"])[["slo_attainment", "fanout_extra_mean"]].mean()
+    rows_tex = []
+    for pol in pols:
+        cells = []
+        for lab in order:
+            if (pol, lab) in t.index:
+                a, f = t.loc[(pol, lab)]
+                cells.append(f"{a:.2f} / {f:.0f}" if f >= 10 else f"{a:.2f} / {f:.1f}")
+            else:
+                cells.append("--")
+        rows_tex.append(f"{style(pol)[0]} & " + " & ".join(cells) + r" \\")
+    head = " & ".join(lab.replace("_", r"\_") for lab in order)
+    tex = ("\\begin{tabular}{l" + "c" * len(order) + "}\n\\toprule\nPolicy & " + head
+           + r" \\" + "\n\\midrule\n" + "\n".join(rows_tex) + "\n\\bottomrule\n\\end{tabular}\n")  # fmt: skip
+    TAB_TEX.mkdir(parents=True, exist_ok=True)
+    (TAB_TEX / "e1_paper.tex").write_text(tex, encoding="utf-8")
+
+
 def main():
     setup()
     done = []
-    for f in (fig_e0, fig_e2e3, fig_e4, fig_e5, fig_e6, fig_e7, fig_e10):
+    for f in (fig_e0, fig_e1, fig_e2e3, fig_e4, fig_e5, fig_e6, fig_e7, fig_e10):
         try:
             f()
             done.append(f.__name__)

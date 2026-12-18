@@ -135,3 +135,27 @@ def test_load_epoch_counts_cut_and_rebin(tmp_path):
     assert ec.n_epochs == 2 and ec.name == "w_x_e10s_from20s_to80s_rebin30s"
     assert ec.epoch_start.tolist() == [t0 + 20_000, t0 + 50_000]
     assert ec.count.sum() == 2 * sum(1 + i for i in range(2, 8))
+
+
+def test_time_scale_load_ref_p95_provisions_for_peak():
+    import numpy as np
+
+    from sim.evaluate import EvalConfig, time_scale
+
+    class EC:  # two epochs: 100 and 300 records of one key
+        count = np.array([100, 300])
+        key_idx = np.array([0, 0])
+        offsets = np.array([0, 1, 2])
+
+    cost = np.ones(1)
+    t_mean = time_scale(EC, cost, 4, EvalConfig(load=0.75, epoch_s=10))
+    t_p95 = time_scale(EC, cost, 4, EvalConfig(load=0.75, epoch_s=10, load_ref="p95"))
+    assert t_mean == 0.75 * 4 * 10 / 200
+    assert np.isclose(t_p95, 0.75 * 4 * 10 / np.percentile([100, 300], 95))
+    assert t_p95 < t_mean
+
+
+def test_pace_oracle_plans_on_true_counts():
+    from sim.policies import PaceConfig
+
+    assert PaceConfig().oracle is False  # diagnostic only, never on by default

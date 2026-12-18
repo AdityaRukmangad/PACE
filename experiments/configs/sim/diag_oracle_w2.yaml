@@ -1,0 +1,11 @@
+name: diag_oracle_w2
+notes: DIAGNOSTIC (not an experiment) - PACE with oracle forecast vs causal forecast on W2 wiki.
+workloads:
+  - {kind: file, path: data/epochs/w2_wiki_e10s.parquet, epoch_s: 10}
+  - {kind: file, path: data/epochs/w2_wiki_e10s.parquet, epoch_s: 60, rebin_s: 60}
+policies: [pace, {id: pace_oracle, policy: pace, kw: {oracle: true}},
+           {id: pace_oracle_noq, policy: pace, kw: {oracle: true, quantile: false}}]
+P: [16]
+seeds: [1]
+eval: {load: 0.75, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}

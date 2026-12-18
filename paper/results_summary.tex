@@ -2,27 +2,28 @@
 We fixed five go/no-go gates before the study. Table~\ref{tab:gates} gives their status on the evidence in this draft.
 
 \begin{table}[t]
-\caption{Pre-registered gates and their status in this draft (W4 synthetic only).}\label{tab:gates}
+\caption{Pre-registered gates and their status in this draft.}\label{tab:gates}
 \centering\footnotesize
 \begin{tabular}{@{}p{0.07\columnwidth}p{0.42\columnwidth}p{0.4\columnwidth}@{}}
 \toprule
 Gate & Condition & Status \\
 \midrule
-G0 & a real workload has $\lambda_{\mathrm{hash}}\ge2$ at $P=16$ & pending (real traces) \\
-G1 & measured per-key cost CV $\ge0.3$ on a real workload & pending; E5 uses synthetic cost \\
-G2 & forecast MAE (blend) $\le0.8\times$ EWMA MAE on W1 & pending (W1) \\
+G0 & a real workload has $\lambda_{\mathrm{hash}}\ge2$ at $P=16$ & \textbf{passes}: W2 wiki, $\lambda_{\mathrm{hash}}=7.56$ (noise floor 1.41) \\
+G1 & measured per-key cost CV $\ge0.3$ on a real workload & \textbf{not measured}; proxies 0.31--0.88 (W1 fare, W2 comment length); E5 uses synthetic cost \\
+G2 & forecast MAE (blend) $\le0.8\times$ EWMA MAE on W1 & \textbf{fails}: \GtwoRatio{} (60\,s), \GtwoRatioCoarse{} (15\,min); forecast claim withdrawn \\
 G3 & PACE meets the SLO with $\le0.8\times$ the fan-out of D-Choices/CheckCo & \textbf{passes} vs.\ D-Choices* and PKG (\NumGridGthreeDchoices{}, \NumGridGthreePkg{}); \textbf{fails} vs.\ CheckCo* (\NumGridGthreeCheckco{}) \\
-G4 & some baseline beats PACE everywhere & on attainment alone round-robin (B3) and local-global (B2, upper bound) do; no baseline does on attainment \emph{and} fan-out \\
+G4 & some baseline beats PACE everywhere & W4: on attainment alone round-robin (B3) and local-global (B2, upper bound) do; no baseline does on attainment \emph{and} fan-out. Real W2: W-Choices* does, on both (\S\ref{sec:e1}) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 G3 fails against CheckCo*: where both meet the target, CheckCo* splits only the few keys larger than a worker's mean load and needs about a tenth of PACE's extra partials. PACE's rule for the number of pieces is the reason (\S\ref{sec:e2e3}); its lazy variant matches CheckCo*'s fan-out but inherits a failure mode of its own. G4 is met in the narrow sense: round-robin attains more than PACE in almost every configuration, at 40--100 times the extra partials. Following the rule we set ourselves, we therefore present this work as a study of where key splitting pays and at what cost, with PACE as one design point on the attainment--fan-out frontier, not as a partitioner that dominates the others.
 
-\textbf{Guidance for practitioners (W4 synthetic; to be confirmed on real traces).}
+\textbf{Guidance for practitioners (W4 synthetic, checked against the real traces of \S\ref{sec:e1}).}
 \begin{itemize}
 \item With per-key cost close to uniform, at $P\le8$ (and $P=16$ at $s=0.8$), a CheckCo-style planner that splits only keys above a worker's mean load meets the SLO with the fewest partials.
 \item With uneven per-key cost, plan on measured cost: count-based partitioners lose the SLO already at cost CV 0.5 (\S\ref{sec:e5}).
 \item At high skew and high parallelism ($s\ge1.2$, $P\ge32$) none of the key-splitting policies we ran meets a 0.9 attainment target; round-robin with a full merge does, at thousands of extra partials per window.
+\item At low per-worker rates (tens of records per worker per window, as on W2), per-record balancing (W-Choices, PKG, round-robin) beats any per-window plan; PACE's formulation needs enough records per window for its forecast and cap model to hold.
 \item Hash partitioning and static salting are unusable at load 0.75 once $s\ge1$ or $P\ge16$.
 \end{itemize}

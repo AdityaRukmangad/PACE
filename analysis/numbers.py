@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from analysis.figures import NOT_SPLITTER, RES, _load, cheapest_meeting
+from analysis.figures import NOT_SPLITTER, RES, _load, cheapest_meeting, load_real
 from analysis.stats import paired_vs
 
 OUT_TEX = Path("paper/numbers.tex")
@@ -198,6 +198,19 @@ def main():
                 per_policy(m, f"Cost{'abcdefgh'[sorted(df.z_cost_cv.unique()).index(cv)]}", g)
         per_policy(m, tag, df)
         m.add(f"Num{tag}Runs", str(len(df)))
+    real = load_real()
+    if real is not None:
+        for tag, g in real.groupby("tag"):
+            per_policy(m, tag, g[g.P == 16], tests=False)
+            per_policy(m, f"{tag}All", g)
+        per_policy(m, "Real", real[~real.tag.isin(["RealWoneMean", "RealX"])])
+    for f in ("g2_forecast.json",):
+        fp = Path("docs/eda") / f
+        if fp.exists():
+            r = json.loads(fp.read_text(encoding="utf-8"))
+            m.add("GtwoRatio", f"{r[0]['ratio']:.2f}", r[0]["ratio"])
+            if len(r) > 1:
+                m.add("GtwoRatioCoarse", f"{r[1]['ratio']:.2f}", r[1]["ratio"])
     m.add("NumSeeds", "3")
     m.write()
     print(f"{len(m.tex)} macros -> {OUT_TEX}")

@@ -1,0 +1,20 @@
+[
+ {
+  "trace": "w1_nyc_zone_e60s_from604800s_to1814400s",
+  "epochs_scored": 10080,
+  "mae_blend": 0.6175617728428338,
+  "mae_ewma": 0.6190664222332437,
+  "ratio": 0.9975694863485214,
+  "threshold": 0.8,
+  "gate": "FAIL"
+ },
+ {
+  "trace": "w1_nyc_zone_e60s_from604800s_to1814400s_rebin900s",
+  "epochs_scored": 672,
+  "mae_blend": 0.2103190494814211,
+  "mae_ewma": 0.2457607049142569,
+  "ratio": 0.8557879485038059,
+  "threshold": 0.8,
+  "gate": "FAIL"
+ }
+]

@@ -391,6 +391,7 @@ class PaceConfig:
     lazy_split: bool = False  # see PlannerParams.lazy
     slo_setpoint: float = 0.8  # controller setpoint, fraction of T (frozen on the diagnostic trace)
     cost_noise: float = 0.0  # relative noise of the measured cost table (1/64 sampling)
+    oracle: bool = False  # DIAGNOSTIC ONLY: plan on the epoch's true counts (not causal)
 
 
 MODES = {
@@ -435,6 +436,7 @@ class PacePolicy(Policy):
         self.prev_total = 0.0
         self.log: list[dict] = []
         self._stats: dict | None = None
+        self._truth: dict | None = None
 
     def _util(self, counts: float, k: int | None) -> float:
         """Utilisation units: tuples × cost × tau / epoch length."""
@@ -442,7 +444,11 @@ class PacePolicy(Policy):
         return counts * c * self.ctx.tau / self.ctx.epoch_s
 
     def _plan(self, start: int) -> None:
-        point, upper, r_hat = self.fc.forecast(start)
+        if self.cfg.oracle and self._truth is not None:
+            point = upper = self._truth
+            r_hat = float(sum(self._truth.values()))
+        else:
+            point, upper, r_hat = self.fc.forecast(start)
         self.table = {}
         if not upper:
             return
@@ -489,6 +495,14 @@ class PacePolicy(Policy):
             self._es0 = float((count * svc).sum() / max(1, count.sum()))
             m2 = float((count * svc**2).sum() / max(1, count.sum()))
             self._scv0 = max(0.0, m2 / self._es0**2 - 1) if self._es0 > 0 else 1.0
+        self._truth = (
+            {
+                self.ctx.keys[k]: int(c)
+                for k, c in zip(key_idx.tolist(), count.tolist(), strict=True)
+            }
+            if self.cfg.oracle
+            else None
+        )
         self._plan(start)
         res = _route_with_table(self.table, self.hw, key_idx, count)
         prev_w = self.prev.workers if self.prev is not None else {}
