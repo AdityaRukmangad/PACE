@@ -1,0 +1,23 @@
+{
+  "trace": "w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1.parquet",
+  "workload": "W4",
+  "key": "key_id",
+  "synthetic": true,
+  "epoch_s": 10,
+  "n_events": 43200000,
+  "n_keys": 100000,
+  "duration_h": 5.999999722222222,
+  "mean_rate_eps": 2000.000092592597,
+  "top1_share": 0.013817939814814814,
+  "top10_share": 0.11032196759259259,
+  "top100_share": 0.28346506944444444,
+  "zipf_head_slope": 0.9451905844367064,
+  "epoch_top1_share_median": 0.08265,
+  "epoch_top1_share_weighted_mean": 0.08265050925925926,
+  "epochs": 2160,
+  "epoch_events_median": 20000.0,
+  "hourly_churn_median": 1.0,
+  "hourly_churn_p90": 1.0,
+  "out_of_order": null,
+  "epoch_counts_file": "data/epochs/w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1_e10s.parquet"
+}

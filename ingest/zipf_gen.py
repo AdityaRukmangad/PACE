@@ -208,6 +208,7 @@ def build_meta(cfg: ZipfConfig, n_events: int, top_k: int = 10) -> dict:
         ]
     return {
         "workload": "W4",
+        "key": "key_id",
         "synthetic": True,
         "generator": "ingest.zipf_gen",
         "generator_version": GENERATOR_VERSION,
