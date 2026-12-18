@@ -120,3 +120,18 @@ def test_g0_runner_and_gate(tmp_path):
     assert gate_g0(real).startswith("G0: PASS")
     real.loc[real.policy == "hash", "lambda_median"] = 1.2
     assert gate_g0(real).startswith("G0: FAIL")
+
+
+def test_load_epoch_counts_cut_and_rebin(tmp_path):
+    import pandas as pd
+
+    from sim.data import load_epoch_counts
+
+    t0 = 1_000_000
+    rows = [(t0 + 10_000 * i, k, 1 + i) for i in range(12) for k in ("a", "b")]
+    f = tmp_path / "w_x_e10s.parquet"
+    pd.DataFrame(rows, columns=["epoch_start", "key", "count"]).to_parquet(f)
+    ec = load_epoch_counts(f, from_s=20, to_s=80, rebin_s=30)
+    assert ec.n_epochs == 2 and ec.name == "w_x_e10s_from20s_to80s_rebin30s"
+    assert ec.epoch_start.tolist() == [t0 + 20_000, t0 + 50_000]
+    assert ec.count.sum() == 2 * sum(1 + i for i in range(2, 8))

@@ -1,0 +1,30 @@
+{
+  "trace": "w1_nyc_od.parquet",
+  "workload": "W1",
+  "key": "od",
+  "synthetic": false,
+  "epoch_s": 60,
+  "n_events": 39110999,
+  "n_keys": 60904,
+  "duration_h": 1415.9997222222223,
+  "mean_rate_eps": 7.672435395565638,
+  "top1_share": 0.004262074717140311,
+  "top10_share": 0.021853622302002565,
+  "top100_share": 0.09433351472305783,
+  "zipf_head_slope": 0.4522253054359955,
+  "epoch_top1_share_median": 0.007792207792207792,
+  "epoch_top1_share_weighted_mean": 0.007788064937947507,
+  "epochs": 84960,
+  "epoch_events_median": 493.0,
+  "hourly_churn_median": 0.5294117647058824,
+  "hourly_churn_p90": 0.717948717948718,
+  "out_of_order": {
+    "basis": "source file row order (TLC files are not arrival-ordered; indicative only)",
+    "fraction": 0.9993897880235685,
+    "lateness_s_max": 3599.0,
+    "lateness_s_p50": 1801.0,
+    "lateness_s_p99": 3564.0
+  },
+  "epoch_counts_file": "C:\\My Projects\\pace\\data\\epochs\\w1_nyc_od_e60s.parquet",
+  "key_stats_file": "C:\\My Projects\\pace\\data\\epochs\\w1_nyc_od_keystats.parquet"
+}

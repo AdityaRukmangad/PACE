@@ -1,0 +1,30 @@
+{
+  "trace": "w2_wiki.parquet",
+  "workload": "W2",
+  "key": "wiki",
+  "synthetic": false,
+  "epoch_s": 10,
+  "n_events": 216003,
+  "n_keys": 278,
+  "duration_h": 1.9994261111111111,
+  "mean_rate_eps": 30.009027590416917,
+  "top1_share": 0.43684115498395854,
+  "top10_share": 0.7929149132187979,
+  "top100_share": 0.9901760623695042,
+  "zipf_head_slope": 2.4234993578537907,
+  "epoch_top1_share_median": 0.4341317365269461,
+  "epoch_top1_share_weighted_mean": 0.43800780544714657,
+  "epochs": 721,
+  "epoch_events_median": 292.0,
+  "hourly_churn_median": 0.3460907599781301,
+  "hourly_churn_p90": 0.3788955713504647,
+  "out_of_order": {
+    "basis": "exact receive order (file, q)",
+    "fraction": 0.008036925413072967,
+    "lateness_s_max": 0.922,
+    "lateness_s_p50": 0.003,
+    "lateness_s_p99": 0.6602500000000004
+  },
+  "epoch_counts_file": "C:\\My Projects\\pace\\data\\epochs\\w2_wiki_e10s.parquet",
+  "key_stats_file": "C:\\My Projects\\pace\\data\\epochs\\w2_wiki_keystats.parquet"
+}

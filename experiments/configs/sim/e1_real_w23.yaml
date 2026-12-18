@@ -1,0 +1,17 @@
+name: e1_real_w23
+notes: >
+  E1 on real traces W2 (Wikimedia recentchange) and W3 (Bluesky likes, low-skew control),
+  2 h recordings, 10 s epochs; first 30 min warm-up (not scored). Uniform per-key cost unless
+  marked; the W2 cost-proxy run uses per-key mean comment length (a PROXY, not measured work).
+workloads:
+  - {kind: file, path: data/epochs/w2_wiki_e10s.parquet, epoch_s: 10}
+  - {kind: file, path: data/epochs/w2_wiki_e10s.parquet, epoch_s: 60, rebin_s: 60}
+  - {kind: file, path: data/epochs/w2_wiki_title_e10s.parquet, epoch_s: 10}
+  - {kind: file, path: data/epochs/w3_like_subject_e10s.parquet, epoch_s: 10}
+  - {kind: file, path: data/epochs/w2_wiki_e10s.parquet, epoch_s: 10, cost: keystats, cost_col: text_len_mean}
+policies: [hash, salting, local_global, shuffle, pkg, dchoices, wchoices, checkco, pace,
+           {id: pace_lazy, policy: pace, kw: {lazy_split: true}}]
+P: [8, 16, 32]
+seeds: [1, 2, 3]
+eval: {load: 0.75, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}

@@ -68,7 +68,7 @@ def _load_workload(wl: dict, seed: int) -> tuple[EpochCounts, np.ndarray, dict]:
         desc = {**{f"z_{k}": v for k, v in wl["zipf"].items()}, "daily": wl.get("daily", False)}
         return ec, synth_cost(z), desc
     path = Path(wl["path"])
-    ec = load_epoch_counts(path)
+    ec = load_epoch_counts(path, wl.get("from_s"), wl.get("to_s"), wl.get("rebin_s"))
     cost = np.ones(len(ec.keys))
     if wl.get("cost") == "keystats":  # measured mean work per key (e.g. W2 text length)
         ks_path = Path(str(path).rsplit("_e", 1)[0] + "_keystats.parquet")
@@ -76,7 +76,9 @@ def _load_workload(wl: dict, seed: int) -> tuple[EpochCounts, np.ndarray, dict]:
         col = wl.get("cost_col", "f0_mean")
         m = ks[col].reindex(ec.keys).fillna(ks[col].mean()).to_numpy(float)
         cost = m / np.average(m, weights=ks["count"].reindex(ec.keys).fillna(0) + 1e-12)
-    return ec, cost, {"file": path.name}
+    desc = {"file": path.name, "trace": ec.name, "cost_model": wl.get("cost", "uniform"),
+            "cost_col": wl.get("cost_col") if wl.get("cost") == "keystats" else None}  # fmt: skip
+    return ec, cost, desc
 
 
 def _task(args) -> list[dict]:

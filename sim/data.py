@@ -49,7 +49,31 @@ def from_frame(df: pd.DataFrame, name: str = "frame", synthetic: bool = False) -
     )
 
 
-def load_epoch_counts(path: str | Path) -> EpochCounts:
+def load_epoch_counts(
+    path: str | Path,
+    from_s: float | None = None,
+    to_s: float | None = None,
+    rebin_s: int | None = None,
+) -> EpochCounts:
+    """Per-epoch counts of a trace, optionally cut to [from_s, to_s) seconds after the trace's
+    first epoch and re-binned to coarser epochs of ``rebin_s`` seconds (counts summed). The
+    name records the cut and the bin so that run ids stay unique."""
     path = Path(path)
     df = pd.read_parquet(path, columns=["epoch_start", "key", "count"])
-    return from_frame(df, name=path.stem, synthetic="synthetic" in path.name)
+    name = path.stem
+    t0 = int(df["epoch_start"].min()) if len(df) else 0
+    if from_s is not None or to_s is not None:
+        lo = t0 + int((from_s or 0) * 1000)
+        hi = t0 + int(to_s * 1000) if to_s is not None else None
+        keep = df["epoch_start"] >= lo
+        if hi is not None:
+            keep &= df["epoch_start"] < hi
+        df = df[keep]
+        t0 = lo  # re-bin from the start of the cut
+        name += f"_from{int(from_s or 0)}s" + (f"_to{int(to_s)}s" if to_s is not None else "")
+    if rebin_s:
+        step = int(rebin_s * 1000)
+        df = df.assign(epoch_start=t0 + (df["epoch_start"] - t0) // step * step)
+        df = df.groupby(["epoch_start", "key"], as_index=False, sort=False)["count"].sum()
+        name += f"_rebin{int(rebin_s)}s"
+    return from_frame(df, name=name, synthetic="synthetic" in path.name)

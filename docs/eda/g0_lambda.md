@@ -1,24 +1,36 @@
 # Gate G0: simulated imbalance
 
-**G0: NOT EVALUATED (no non-synthetic trace in the input)**
+**G0: PASS at P=16: w2_wiki_e10s (7.56)**
 
-λ per epoch = max/mean worker load (counts). Floor = λ under uniformly random routing of the same events. Traces marked synthetic are W4 (generated). D-Choices is provisional (docs/baseline_notes.md).
+λ per epoch = max/mean worker load (counts). Floor = λ under uniformly random routing of the same events. D-Choices is provisional (docs/baseline_notes.md).
 
-| trace                                                                              | policy   |   P |   lambda_median |   lambda_p95 |   lambda_wmean |   lambda_trace |   lambda_floor_median |   fanout_mean |   events_per_worker_median |
-|:-----------------------------------------------------------------------------------|:---------|----:|----------------:|-------------:|---------------:|---------------:|----------------------:|--------------:|---------------------------:|
-| w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1_e10s | hash     |   8 |            1.59 |         1.71 |           1.59 |           1.16 |                  1.03 |       7497.61 |                    2500.00 |
-| w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1_e10s | shuffle  |   8 |            1.00 |         1.00 |           1.00 |           1.00 |                  1.03 |      10923.26 |                    2500.00 |
-| w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1_e10s | pkg      |   8 |            1.00 |         1.01 |           1.00 |           1.00 |                  1.03 |       8324.39 |                    2500.00 |
-| w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1_e10s | dchoices |   8 |            1.00 |         1.01 |           1.00 |           1.00 |                  1.03 |       8324.39 |                    2500.00 |
-| w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1_e10s | hash     |  16 |            2.25 |         2.51 |           2.26 |           1.32 |                  1.05 |       7497.61 |                    1250.00 |
-| w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1_e10s | shuffle  |  16 |            1.00 |         1.00 |           1.00 |           1.00 |                  1.05 |      12065.90 |                    1250.00 |
-| w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1_e10s | pkg      |  16 |            1.01 |         1.44 |           1.14 |           1.00 |                  1.05 |       8291.41 |                    1250.00 |
-| w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1_e10s | dchoices |  16 |            1.01 |         1.44 |           1.14 |           1.00 |                  1.05 |       8291.41 |                    1250.00 |
-| w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1_e10s | hash     |  32 |            3.45 |         4.36 |           3.56 |           1.70 |                  1.08 |       7497.61 |                     625.00 |
-| w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1_e10s | shuffle  |  32 |            1.01 |         1.01 |           1.01 |           1.00 |                  1.08 |      13204.79 |                     625.00 |
-| w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1_e10s | pkg      |  32 |            1.46 |         2.75 |           1.84 |           1.06 |                  1.08 |       8119.47 |                     625.00 |
-| w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1_e10s | dchoices |  32 |            1.40 |         2.70 |           1.57 |           1.06 |                  1.08 |       8147.31 |                     625.00 |
-| w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1_e10s | hash     |  64 |            6.01 |         7.84 |           6.29 |           2.21 |                  1.13 |       7497.61 |                     312.50 |
-| w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1_e10s | shuffle  |  64 |            1.02 |         1.02 |           1.02 |           1.00 |                  1.13 |      14335.55 |                     312.50 |
-| w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1_e10s | pkg      |  64 |            2.74 |         5.41 |           3.23 |           1.32 |                  1.13 |       7954.66 |                     312.50 |
-| w4_synthetic_zipf_s1_n100000_r2000_d21600_constant_drift3600shuffle_cv0_seed1_e10s | dchoices |  64 |            2.64 |         2.91 |           2.26 |           1.32 |                  1.13 |       8066.06 |                     312.50 |
+| trace                 | policy   |   P |   lambda_median |   lambda_p95 |   lambda_wmean |   lambda_trace |   lambda_floor_median |   fanout_mean |   events_per_worker_median |
+|:----------------------|:---------|----:|----------------:|-------------:|---------------:|---------------:|----------------------:|--------------:|---------------------------:|
+| w1_nyc_zone_e60s      | hash     |   8 |            1.33 |         1.63 |           1.33 |           1.24 |                  1.19 |        160.33 |                      61.62 |
+| w1_nyc_zone_e60s      | hash     |  16 |            1.66 |         2.19 |           1.65 |           1.45 |                  1.34 |        160.33 |                      30.81 |
+| w1_nyc_zone_e60s      | hash     |  32 |            2.34 |         3.24 |           2.34 |           2.03 |                  1.58 |        160.33 |                      15.41 |
+| w1_nyc_zone_e60s      | hash     |  64 |            3.65 |         5.25 |           3.65 |           3.43 |                  1.96 |        160.33 |                       7.70 |
+| w1_nyc_od_e60s        | hash     |   8 |            1.20 |         1.48 |           1.20 |           1.08 |                  1.19 |        427.70 |                      61.62 |
+| w1_nyc_od_e60s        | hash     |  16 |            1.37 |         1.84 |           1.36 |           1.10 |                  1.34 |        427.70 |                      30.81 |
+| w1_nyc_od_e60s        | hash     |  32 |            1.63 |         2.46 |           1.61 |           1.19 |                  1.58 |        427.70 |                      15.41 |
+| w1_nyc_od_e60s        | hash     |  64 |            2.04 |         3.46 |           2.02 |           1.24 |                  1.96 |        427.70 |                       7.70 |
+| w1_nyc_zone_hour_e60s | hash     |   8 |            1.42 |         1.78 |           1.42 |           1.06 |                  1.19 |        160.33 |                      61.62 |
+| w1_nyc_zone_hour_e60s | hash     |  16 |            1.76 |         2.33 |           1.76 |           1.06 |                  1.34 |        160.33 |                      30.81 |
+| w1_nyc_zone_hour_e60s | hash     |  32 |            2.40 |         3.52 |           2.41 |           1.19 |                  1.58 |        160.33 |                      15.41 |
+| w1_nyc_zone_hour_e60s | hash     |  64 |            3.48 |         5.73 |           3.53 |           1.37 |                  1.96 |        160.33 |                       7.70 |
+| w2_wiki_e10s          | hash     |   8 |            3.92 |         4.83 |           3.95 |           3.95 |                  1.23 |         32.81 |                      36.50 |
+| w2_wiki_e10s          | hash     |  16 |            7.56 |         9.48 |           7.61 |           7.59 |                  1.41 |         32.81 |                      18.25 |
+| w2_wiki_e10s          | hash     |  32 |           13.92 |        17.62 |          14.04 |          14.00 |                  1.71 |         32.81 |                       9.12 |
+| w2_wiki_e10s          | hash     |  64 |           27.85 |        35.24 |          28.08 |          28.00 |                  2.21 |         32.81 |                       4.56 |
+| w2_wiki_title_e10s    | hash     |   8 |            1.36 |         1.73 |           1.40 |           1.32 |                  1.23 |        259.20 |                      36.50 |
+| w2_wiki_title_e10s    | hash     |  16 |            1.72 |         2.23 |           1.78 |           1.64 |                  1.41 |        259.20 |                      18.25 |
+| w2_wiki_title_e10s    | hash     |  32 |            2.34 |         3.32 |           2.43 |           2.17 |                  1.71 |        259.20 |                       9.12 |
+| w2_wiki_title_e10s    | hash     |  64 |            3.75 |         5.49 |           3.94 |           3.49 |                  2.21 |        259.20 |                       4.56 |
+| w3_like_subject_e10s  | hash     |   8 |            1.10 |         1.17 |           1.11 |           1.04 |                  1.10 |       1593.72 |                     207.38 |
+| w3_like_subject_e10s  | hash     |  16 |            1.18 |         1.29 |           1.19 |           1.09 |                  1.17 |       1593.72 |                     103.69 |
+| w3_like_subject_e10s  | hash     |  32 |            1.31 |         1.47 |           1.32 |           1.12 |                  1.29 |       1593.72 |                      51.84 |
+| w3_like_subject_e10s  | hash     |  64 |            1.51 |         1.71 |           1.51 |           1.14 |                  1.48 |       1593.72 |                      25.92 |
+| w3_hashtag_e10s       | hash     |   8 |            1.38 |         1.73 |           1.39 |           1.10 |                  1.35 |        129.97 |                      16.00 |
+| w3_hashtag_e10s       | hash     |  16 |            1.69 |         2.26 |           1.69 |           1.15 |                  1.63 |        129.97 |                       8.00 |
+| w3_hashtag_e10s       | hash     |  32 |            2.23 |         3.02 |           2.23 |           1.29 |                  2.12 |        129.97 |                       4.00 |
+| w3_hashtag_e10s       | hash     |  64 |            3.15 |         4.74 |           3.21 |           1.55 |                  2.91 |        129.97 |                       2.00 |

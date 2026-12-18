@@ -1,0 +1,12 @@
+name: e1_real_w1
+notes: >
+  E1 on W1 (NYC TLC HVFHV, pickup zone, 60 s epochs). Days 19-21 warm-up (inside the tuning
+  segment, days 15-21, which is never scored); days 22-28 scored. Uniform per-key cost.
+workloads:
+  - {kind: file, path: data/epochs/w1_nyc_zone_e60s.parquet, epoch_s: 60, from_s: 1555200, to_s: 2419200}
+policies: [hash, salting, local_global, shuffle, pkg, dchoices, wchoices, checkco, pace,
+           {id: pace_lazy, policy: pace, kw: {lazy_split: true}}]
+P: [8, 16, 32]
+seeds: [1, 2, 3]
+eval: {load: 0.75, slo_factor: 5, eval_from_s: 259200}
+pace_defaults: {cost_noise: 0.1}

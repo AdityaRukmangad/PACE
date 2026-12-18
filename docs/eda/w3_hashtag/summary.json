@@ -1,0 +1,30 @@
+{
+  "trace": "w3_hashtag.parquet",
+  "workload": "W3",
+  "key": "hashtag",
+  "synthetic": false,
+  "epoch_s": 10,
+  "n_events": 99999,
+  "n_keys": 35932,
+  "duration_h": 1.9996105555555554,
+  "mean_rate_eps": 13.89145497498263,
+  "top1_share": 0.006910069100691007,
+  "top10_share": 0.047820478204782045,
+  "top100_share": 0.1761017610176102,
+  "zipf_head_slope": 0.7676439375150677,
+  "epoch_top1_share_median": 0.01834862385321101,
+  "epoch_top1_share_weighted_mean": 0.02039020390203902,
+  "epochs": 721,
+  "epoch_events_median": 128.0,
+  "hourly_churn_median": 0.33791208791208793,
+  "hourly_churn_p90": 0.4368131868131868,
+  "out_of_order": {
+    "basis": "exact receive order (file, q)",
+    "fraction": 0.0,
+    "lateness_s_max": null,
+    "lateness_s_p50": null,
+    "lateness_s_p99": null
+  },
+  "epoch_counts_file": "C:\\My Projects\\pace\\data\\epochs\\w3_hashtag_e10s.parquet",
+  "key_stats_file": "C:\\My Projects\\pace\\data\\epochs\\w3_hashtag_keystats.parquet"
+}
