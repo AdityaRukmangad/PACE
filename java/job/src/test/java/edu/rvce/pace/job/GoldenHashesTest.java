@@ -86,7 +86,8 @@ class GoldenHashesTest {
       Files.write(file, rows, StandardCharsets.UTF_8);
       return;
     }
-    assertTrue(Files.exists(file), "missing golden file " + file + "; run with -Dgolden.write=true");
+    assertTrue(
+        Files.exists(file), "missing golden file " + file + "; run with -Dgolden.write=true");
     assertEquals(rows, Files.readAllLines(file, StandardCharsets.UTF_8), name + " drifted");
   }
 }

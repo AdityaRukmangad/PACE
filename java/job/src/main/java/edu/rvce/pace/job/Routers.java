@@ -64,8 +64,8 @@ public final class Routers {
 
   /**
    * Plan replay: per epoch, the keys the planner split or moved and their workers (computed by the
-   * simulator's policy on the same trace). Pieces of a key are used round-robin per source
-   * subtask; all other keys go to their hash worker.
+   * simulator's policy on the same trace). Pieces of a key are used round-robin per source subtask;
+   * all other keys go to their hash worker.
    */
   public static Router plan(int p, long epochMs, Map<Long, Map<String, int[]>> tables) {
     return new Router() {

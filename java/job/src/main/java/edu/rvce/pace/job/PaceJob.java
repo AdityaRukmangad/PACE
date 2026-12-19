@@ -34,7 +34,12 @@ public final class PaceJob {
   private PaceJob() {}
 
   public record Config(
-      String policy, int p, int sources, long windowMs, long oooMs, Map<Long, Map<String, int[]>> plan) {}
+      String policy,
+      int p,
+      int sources,
+      long windowMs,
+      long oooMs,
+      Map<Long, Map<String, int[]>> plan) {}
 
   public static DataStream<String> build(
       StreamExecutionEnvironment env, DataStream<String> lines, Config c) {
@@ -106,11 +111,12 @@ public final class PaceJob {
             args.length > 7 ? readPlan(Path.of(args[7])) : Map.of());
     Configuration conf = new Configuration();
     conf.setString("taskmanager.memory.process.size", "3g");
-    StreamExecutionEnvironment env = StreamExecutionEnvironment.createLocalEnvironment(
-        Math.max(c.p(), c.sources()), conf);
+    StreamExecutionEnvironment env =
+        StreamExecutionEnvironment.createLocalEnvironment(Math.max(c.p(), c.sources()), conf);
     DataStream<String> lines = env.readTextFile(trace.toString()).setParallelism(1);
     long t0 = System.nanoTime();
-    try (CloseableIterator<String> it = build(env, lines, c).executeAndCollect("pace-" + c.policy());
+    try (CloseableIterator<String> it =
+            build(env, lines, c).executeAndCollect("pace-" + c.policy());
         BufferedWriter w = Files.newBufferedWriter(out)) {
       while (it.hasNext()) {
         w.write(it.next());

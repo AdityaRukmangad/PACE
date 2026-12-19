@@ -7,6 +7,5 @@ package edu.rvce.pace.policies;
  */
 public record PlannerParams(
     double gMin, double eta, double chi, double delta, boolean lazy, boolean balance) {
-  public static final PlannerParams DEFAULT =
-      new PlannerParams(0.1, 0.05, 0.2, 0.05, false, false);
+  public static final PlannerParams DEFAULT = new PlannerParams(0.1, 0.05, 0.2, 0.05, false, false);
 }

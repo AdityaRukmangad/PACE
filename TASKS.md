@@ -1,5 +1,7 @@
 # TASKS.md — build order for PACE
 
+> **Historical.** The original 12-week build plan. The project was re-scoped (docs/decisions.md R1–R4) and current work follows the prioritized backlog; status is in `PROGRESS.md`. Kept unchanged below for provenance.
+
 Weeks are relative to the start date (`[DECISION]` D1). Each phase ends with a checkpoint that can be demonstrated. Tags: `[CC]` Claude Code (approach first), `[CC-auto]` no approval needed, `[YOU]` Goat/team, `[DECISION]` stop and ask.
 
 ## Decisions needed before or early in the build

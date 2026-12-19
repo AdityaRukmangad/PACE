@@ -9,9 +9,9 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * PACE-PLAN (spec §4.1), a line-by-line port of {@code sim/planner.py}. Pure and deterministic:
- * the same inputs give the same plan (ties broken by Java String hash, then the key). Checked
- * against the Python implementation with shared golden cases (tests/golden/planner_cases.txt).
+ * PACE-PLAN (spec §4.1), a line-by-line port of {@code sim/planner.py}. Pure and deterministic: the
+ * same inputs give the same plan (ties broken by Java String hash, then the key). Checked against
+ * the Python implementation with shared golden cases (tests/golden/planner_cases.txt).
  *
  * <p>Deviations from the spec text, recorded in docs/decisions.md: P1 the feasibility test and the
  * piece cap g use {@code total} (PACE passes the point-forecast total); P2 the repair loop stops,

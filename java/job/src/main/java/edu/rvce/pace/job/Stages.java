@@ -47,8 +47,7 @@ public final class Stages {
     private transient Routers.Router router;
     private transient int[] tokens;
 
-    public RouteAssigner(
-        String policy, int p, long epochMs, Map<Long, Map<String, int[]>> tables) {
+    public RouteAssigner(String policy, int p, long epochMs, Map<Long, Map<String, int[]>> tables) {
       this.policy = policy;
       this.p = p;
       this.epochMs = epochMs;
@@ -101,7 +100,8 @@ public final class Stages {
                       "acc",
                       Types.LONG,
                       TypeInformation.of(new TypeHint<HashMap<String, Acc>>() {})));
-      records = getRuntimeContext().getMapState(new MapStateDescriptor<>("n", Types.LONG, Types.LONG));
+      records =
+          getRuntimeContext().getMapState(new MapStateDescriptor<>("n", Types.LONG, Types.LONG));
     }
 
     @Override
@@ -130,7 +130,8 @@ public final class Stages {
       }
       int sub = getRuntimeContext().getTaskInfo().getIndexOfThisSubtask();
       Long n = records.get(we);
-      ctx.output(COUNTS, sub + "\t" + we + "\t" + (n == null ? 0 : n) + "\t" + (m == null ? 0 : m.size()));
+      ctx.output(
+          COUNTS, sub + "\t" + we + "\t" + (n == null ? 0 : n) + "\t" + (m == null ? 0 : m.size()));
       records.remove(we);
     }
   }
@@ -143,7 +144,8 @@ public final class Stages {
     public void open(OpenContext ctx) {
       merged =
           getRuntimeContext()
-              .getMapState(new MapStateDescriptor<>("m", Types.LONG, TypeInformation.of(Acc.class)));
+              .getMapState(
+                  new MapStateDescriptor<>("m", Types.LONG, TypeInformation.of(Acc.class)));
     }
 
     @Override
@@ -179,7 +181,8 @@ public final class Stages {
     public void open(OpenContext ctx) {
       accs =
           getRuntimeContext()
-              .getMapState(new MapStateDescriptor<>("a", Types.LONG, TypeInformation.of(Acc.class)));
+              .getMapState(
+                  new MapStateDescriptor<>("a", Types.LONG, TypeInformation.of(Acc.class)));
     }
 
     @Override

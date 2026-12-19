@@ -1,4 +1,4 @@
-# PACE testbed. Targets listed in CLAUDE.md; targets not built yet fail loudly with the task that adds them.
+# PACE testbed. No Docker or Kafka: Flink runs embedded (MiniCluster), latency comes from the simulator.
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 MVN ?= mvn
@@ -7,7 +7,7 @@ POLICY ?= B1
 WL ?= W4
 EXP ?= e1
 
-.PHONY: help build build-java build-py test test-java test-py lint fmt up down smoke exp exp-all fidelity figs paper ci clean w4
+.PHONY: help build build-java build-py test test-java test-py lint fmt smoke exp exp-all fidelity figs paper ci clean w4
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -36,13 +36,6 @@ fmt:  ## Auto-format Python and Java
 
 w4:  ## Generate the default synthetic Zipf trace (W4)
 	$(UV) run python -m ingest.zipf_gen --out data/traces
-
-up:  ## Start local stack (Kafka, Flink, Prometheus, Grafana)
-	@test -f infra/docker-compose.yml || { echo "make up: infra/docker-compose.yml not built yet (T1.1)"; exit 2; }
-	docker compose -f infra/docker-compose.yml up -d
-down:  ## Stop local stack
-	@test -f infra/docker-compose.yml || { echo "make down: nothing to stop (T1.1)"; exit 2; }
-	docker compose -f infra/docker-compose.yml down
 
 smoke:  ## Quick end-to-end simulator run (synthetic, ~10 s)
 	$(UV) run python -m experiments.sim.run experiments/configs/sim/smoke.yaml

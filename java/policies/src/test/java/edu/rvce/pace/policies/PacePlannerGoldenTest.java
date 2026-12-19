@@ -67,15 +67,13 @@ class PacePlannerGoldenTest {
                   head[9].equals("1"),
                   head[10].equals("1"));
           Double total = head[8].equals("none") ? null : Double.parseDouble(head[8]);
-          Plan prevPlan =
-              prev.isEmpty() ? null : new Plan(prev, 0, false, false, new double[p]);
+          Plan prevPlan = prev.isEmpty() ? null : new Plan(prev, 0, false, false, new double[p]);
           Plan got =
               PacePlanner.plan(
                   loads, cold, p, Double.parseDouble(head[3]), prevPlan, hw, prm, total);
           String id = "case " + head[1];
           assertEquals(want, new LinkedHashMap<>(got.workers()), id + " workers");
-          assertEquals(
-              new ArrayList<>(want.keySet()), new ArrayList<>(got.workers().keySet()), id);
+          assertEquals(new ArrayList<>(want.keySet()), new ArrayList<>(got.workers().keySet()), id);
           assertEquals(Double.parseDouble(meta[1]), got.cap(), 0.0, id + " cap");
           assertEquals(meta[2].equals("1"), got.atRisk(), id + " atRisk");
           assertEquals(meta[3].equals("1"), got.shortOfCap(), id + " short");

@@ -18,9 +18,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * Prop 4, empirically: two-stage aggregation under any routing (hash, shuffle, PKG, a random
- * split plan) gives the single-stage result exactly for count, sum and HLL, and t-digest
- * quantiles within tolerance. Also checks that the reported per-subtask counts add up.
+ * Prop 4, empirically: two-stage aggregation under any routing (hash, shuffle, PKG, a random split
+ * plan) gives the single-stage result exactly for count, sum and HLL, and t-digest quantiles within
+ * tolerance. Also checks that the reported per-subtask counts add up.
  */
 class TwoStageCorrectnessTest {
   private static final int P = 4;
@@ -45,7 +45,8 @@ class TwoStageCorrectnessTest {
       // skewed keys: k0 is ~30 % of the stream
       int k = r.nextDouble() < 0.3 ? 0 : (int) Math.floor(Math.pow(r.nextDouble(), 3) * 500);
       long t = i / 8; // 8 events per ms → 5 windows
-      lines.add(i + "\t" + t + "\tk" + k + "\t1.0\t" + (1 + r.nextInt(100)) + "\t0\t" + r.nextInt(3000));
+      lines.add(
+          i + "\t" + t + "\tk" + k + "\t1.0\t" + (1 + r.nextInt(100)) + "\t0\t" + r.nextInt(3000));
     }
     plan = new HashMap<>();
     for (long e = 0; e < 5_000; e += WINDOW) {

@@ -1,5 +1,7 @@
 # PROJECT_SPEC — PACE: Predictive, Cost-aware, SLO-driven Key Splitting for Skewed Stream Processing
 
+> **Proposal-era specification.** Parts were not built or were changed: no Docker/Kafka stack (Flink runs embedded), latency from the simulator, hot keys found from exact per-epoch counts in every policy rather than Space-Saving, Sa-Stream and Dalton not implemented. Every deviation is logged in `docs/decisions.md`; the implemented state is summarised in `docs/README.md` and `PROGRESS.md`.
+
 **Course:** Stream Processing and Analytics (AI372IA), RVCE — Experiential Learning
 **Topic (fixed):** Dynamic Load-Balanced Partitioning for Distributed Stream Processing under Workload Skew
 **Target output:** working Flink testbed + 3 own algorithms (A1–A3) unified as PACE + comparative study + a Q1/Q2 journal paper
