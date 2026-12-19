@@ -11,6 +11,6 @@ policies: [hash, salting, local_global, shuffle, pkg, dchoices, wchoices, checkc
            {id: pace_lazy, policy: pace, kw: {lazy_split: true}},
            {id: pace2, preset: pace2}, {id: pace_adaptive, preset: pace_adaptive}]
 P: [8, 32]
-seeds: [9, 10]
+seeds: [9, 10, 11, 12, 13]
 eval: {load: 0.75, slo_factor: [3, 8], eval_from_s: 1800}
 pace_defaults: {cost_noise: 0.1}

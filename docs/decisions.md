@@ -216,3 +216,6 @@ Each row: ID, question, answer, date, who decided. Defaults in TASKS.md apply un
   - Windows are not replicates.
   - Synthetic, W1 and W2/W3 are reported separately, never pooled.
 - **Not "fresh":** this tier is called "new (T11)". The historical tally stays as produced.
+
+### 2026-12-19 — T11 pilot outcome (rule applied, no judgement)
+- Pilot seeds 9–10, scored per seed: PACE-2 won or lost the same way in both seeds in 12 of 14 synthetic cells; both cost-CV-1 cells (P 8, 32) flipped. Not decided in every cell, so the declared rule extends W4 to seeds 9–13.
