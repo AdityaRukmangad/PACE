@@ -1,0 +1,20 @@
+name: t11_w23
+notes: >
+  T11 NEW TIER (real, not "fresh"): W2 Wikimedia and W3 Bluesky likes recorded in this project on
+  2026-12-19 from 13:57/13:58 UTC for 3.5 h, never used before. Slice fixed in docs/decisions.md
+  before recording ended: 300 s - 9300 s of each recording (30 min warm-up + 2 h scored),
+  empty windows filled. Capacity sized for the 95th-percentile window. W2 cost proxy = mean
+  comment length (keystats of the same trace). pace_adaptive exploratory (not in the tally).
+workloads:
+  - {kind: file, path: data/epochs/w2_t11_wiki_e10s.parquet, epoch_s: 10, from_s: 300, to_s: 9300, fill_empty: true}
+  - {kind: file, path: data/epochs/w2_t11_wiki_title_e10s.parquet, epoch_s: 10, from_s: 300, to_s: 9300, fill_empty: true}
+  - {kind: file, path: data/epochs/w2_t11_wiki_e10s.parquet, epoch_s: 10, from_s: 300, to_s: 9300, fill_empty: true, cost: keystats, cost_col: text_len_mean}
+  - {kind: file, path: data/epochs/w3_t11_like_subject_e10s.parquet, epoch_s: 10, from_s: 300, to_s: 9300, fill_empty: true}
+policies: [hash, salting, local_global, shuffle, pkg, dchoices, wchoices, checkco, pace,
+           {id: pace_lazy, policy: pace, kw: {lazy_split: true}},
+           {id: pace2, preset: pace2},
+           {id: pace_adaptive, preset: pace_adaptive}]
+P: [8, 16, 32]
+seeds: [1, 2, 3]
+eval: {load: 0.75, load_ref: p95, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}
