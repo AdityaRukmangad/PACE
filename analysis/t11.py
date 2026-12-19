@@ -112,7 +112,8 @@ def drift_recovery() -> None:
         return
     setup()
     pols = ["hash", "shuffle", "checkco", "pace", "pace2"]
-    fig, axes = plt.subplots(1, 2, figsize=(COL_W, 1.7), sharey=True)
+    rec = []
+    fig, axes = plt.subplots(1, 2, figsize=(COL_W, 2.1), sharey=True)
     for ax, p in zip(axes, (8, 32), strict=True):
         sel = d[(d.variant == "s=1.2") & (d.P == p) & d.policy.isin(pols)]
         for pol in pols:
@@ -131,6 +132,10 @@ def drift_recovery() -> None:
             n = min(len(c) for c in curves)
             y = np.median(np.array([c[:n] for c in curves]), axis=0)
             x = np.arange(n) * 10 - 120
+            above = y[x >= 0] > 1.0
+            rec.append({"P": p, "policy": pol, "curves": len(curves),
+                        "windows_above_T_after_change": int(above.sum()),
+                        "peak_p99_over_T": round(float(y[x >= 0].max()), 2)})  # fmt: skip
             lab, col, mk = style(pol)
             ax.plot(x, y, color=col, lw=1.0, ls=LINESTYLE.get(pol, "-"), label=lab,
                     marker=mk, markevery=12, ms=3)  # fmt: skip
@@ -140,9 +145,16 @@ def drift_recovery() -> None:
         ax.set_title(f"P = {p}")
         ax.set_xlabel("s since hot-set change")
     axes[0].set_ylabel("window p99 / T")
-    axes[1].legend(loc="upper right", frameon=False, ncol=1)
-    fig.tight_layout()
+    h, lab = axes[0].get_legend_handles_labels()
+    fig.legend(h, lab, loc="lower center", frameon=False, ncol=5, fontsize=6)
+    fig.tight_layout(rect=(0, 0.1, 1, 1))
     _save(fig, "t11_drift_recovery_w4synthetic")
+    (TAB / "t11_drift.md").write_text(
+        "# T11 post-drift recovery, W4 synthetic s = 1.2 (SIMULATED)\n\n"
+        "Median over seeds 9-13 and the two scored hot-set changes (1800 s, 3600 s) of the "
+        "10 s window p99 / T, first 600 s after the change.\n\n" + _md(pd.DataFrame(rec)) + "\n",
+        encoding="utf-8",
+    )
 
 
 def main() -> None:
