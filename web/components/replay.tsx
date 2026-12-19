@@ -217,7 +217,7 @@ function Timeline({ runs, i, n, s, onJump }: {
           onJump(Math.max(0, Math.min(n - 1, Math.round(x.invert(e.clientX - r.left)))));
         }}>
         <YAxis scale={y} values={yt} x={m.l} right={w - m.r} fmt={d3.format("~g")} />
-        <XAxis scale={x} values={x.ticks(6)} y={h - m.b} fmt={(e) => `${d3.format("d")((e * s.epoch_s) / 60)} min`} />
+        <XAxis scale={x} values={x.ticks(Math.max(2, Math.floor((w - m.l - m.r) / 70)))} y={h - m.b} fmt={(e) => `${d3.format("d")((e * s.epoch_s) / 60)} min`} />
         <line x1={m.l} x2={w - m.r} y1={y(1)} y2={y(1)} stroke={CRITICAL} strokeDasharray="3 3" />
         {paths.map(([p, d], k) => (
           <path key={p + k} d={d} fill="none" stroke={color(p)} strokeWidth={k === 0 ? 1.7 : 1.3} opacity={k === 0 ? 1 : 0.85} />

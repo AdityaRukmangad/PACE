@@ -1,19 +1,20 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useData, useReplay, type Data } from "@/lib/data";
-import { byRegime, headline, tally, winners } from "@/lib/score";
-import { byOrder, f2 } from "@/lib/px";
+import { headline, tally, winsBy } from "@/lib/score";
+import { byOrder, f2, label } from "@/lib/px";
 import { Card } from "@/components/chart";
 import { Frontier, WinsBars } from "@/components/overview";
 import { TallyTable, WinnerGrid } from "@/components/fresh";
 import { AblationDots, AblationTable } from "@/components/ablation";
+import { FidelityTable } from "@/components/limits";
 import { ExpHeat, ForecastTable, SkewChart } from "@/components/experiments";
 import { Replay } from "@/components/replay";
 import * as d3 from "d3";
 
 const TABS = [
-  ["overview", "Overview"], ["replay", "Live replay"], ["fresh", "Fresh evaluation"],
-  ["ablation", "PACE-2 ablation"], ["experiments", "Earlier experiments"], ["gates", "Gates and method"],
+  ["overview", "Overview"], ["replay", "Replay and worker load"], ["results", "Results"],
+  ["limits", "Ablations and limitations"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -41,7 +42,7 @@ export default function Page() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const h = useMemo(() => (data ? headline(data.fresh) : null), [data]);
+  const h = useMemo(() => (data ? headline(data) : null), [data]);
 
   return (
     <main className="page">
@@ -52,7 +53,8 @@ export default function Page() {
           On data never used for design or tuning, the frozen PACE-2 wins <b>{h?.p2.wins ?? "—"}</b> of{" "}
           <b>{h?.cells ?? "—"}</b> workload-and-parallelism cells under the pre-registered rule: the most of any policy,
           but not a majority. <b>{h?.runner.policy_label ?? "—"}</b> is next with <b>{h?.runner.wins ?? "—"}</b>.
-          All latency here is simulated.
+          These are historical results (produced before the 2026-12-19 data protocol) and all latency here is
+          simulated; no Flink latency or throughput has been measured yet.
         </p>
       </header>
 
@@ -68,48 +70,52 @@ export default function Page() {
         <div key={tab} className="fade">
           {tab === "overview" && <Overview data={data} />}
           {tab === "replay" && <ReplayTab data={data} />}
-          {tab === "fresh" && <Fresh data={data} />}
-          {tab === "ablation" && <Ablation data={data} />}
-          {tab === "experiments" && <Experiments data={data} />}
-          {tab === "gates" && <Gates data={data} />}
+          {tab === "results" && <><Fresh data={data} /><Experiments data={data} /></>}
+          {tab === "limits" && <><Ablation data={data} /><Gates data={data} /></>}
         </div>
       )}
       <footer className="foot">
-        Trace-driven simulator (Lindley FIFO model). Starred baselines are provisional reimplementations from published
-        summaries. W4 is synthetic. ← → switch sections.
+        SIMULATED: trace-driven queue simulator (Lindley FIFO model), routing checked against Flink. Starred baselines
+        are provisional reimplementations from published summaries. W4 is synthetic. ← → switch sections.
       </footer>
     </main>
   );
 }
 
 function Overview({ data }: { data: Data }) {
-  const t = useMemo(() => tally(data.fresh), [data]);
-  const h = headline(data.fresh);
-  const reg = byRegime(data.fresh);
+  const t = useMemo(() => tally(data), [data]);
+  const h = headline(data);
+  const w4 = (big: boolean) => (w: { dataset: string; P: number }) =>
+    w.dataset.startsWith("W4") && (big ? w.P >= 16 : w.P <= 8);
+  const ds = (name: string) => (w: { dataset: string }) => w.dataset === name;
+  const bigP2 = winsBy(data, w4(true), "pace2"), w2P2 = winsBy(data, ds("W2 wiki"), "pace2");
+  const smallCc = winsBy(data, w4(false), "checkco"), w3Cc = winsBy(data, ds("W3 likes"), "checkco");
+  const w1Lazy = winsBy(data, ds("W1 taxi"), "pace_lazy");
   const rows = t.map((r) => ({
     policy: r.policy, label: r.policy_label, att: r.att_mean, lo: r.att_min, fan: r.fan_mean,
     extra: [["Wins", String(r.wins)]] as [string, string][],
   }));
+  const seeds = [...new Set(data.fresh.map((r) => `${r.dataset}: ${r.seeds}`))].join(", ");
   return (
     <>
       <div className="kpis">
         <Kpi label="PACE-2 cell wins" value={<>{h.p2.wins}<small> / {h.cells}</small></>} note="fewest extra partials among policies with attainment ≥ 0.9" accent />
-        <Kpi label="Cells where PACE-2 meets the target" value={h.p2.met} note="SLO attainment ≥ 0.9 (fraction of 10 s epochs with p99 ≤ T)" />
+        <Kpi label="Cells where PACE-2 meets the target" value={<>{h.p2.met}<small> / {h.cells}</small></>} note="SLO attainment ≥ 0.9: share of scored windows with p99 ≤ T" />
         <Kpi label="PACE-2 mean attainment" value={f2(h.p2.att_mean)} note={`worst cell ${f2(h.p2.att_min)}`} />
-        <Kpi label="Runner-up" value={h.runner.policy_label} note={`${h.runner.wins} wins; mostly at P ≤ 8 and low skew`} />
+        <Kpi label="Runner-up" value={h.runner.policy_label} note={`${h.runner.wins} wins; ${h.tied} of ${h.cells} cells were ties (see Results)`} />
       </div>
       <div className="grid">
-        <Card title="Cell wins by policy" sub="Pre-registered rule, fresh data (W1, W2, W3 real; W4 synthetic). Local-global (B2) is an upper bound and excluded.">
+        <Card title="Cell wins by policy" sub={`Historical fresh-data evaluation, ${h.cells} cells (W1, W2, W3 real; W4 synthetic); seeds per cell: ${seeds}. Pre-registered rule; local-global (B2) is an upper bound and excluded. Simulated.`}>
           <WinsBars rows={t} />
         </Card>
-        <Card title="Attainment against cost, all fresh cells" sub="Each policy at its mean extra partials per window (log scale) and mean attainment; the line runs down to its worst cell. Up and to the left is better.">
+        <Card title="Attainment against cost, all fresh cells" sub="Each policy at its mean extra partials per window (log scale) and mean attainment over all cells; the line runs down to its worst cell. Up and to the left is better. Simulated.">
           <Frontier rows={rows} height={290} />
         </Card>
         <Card title="What the results say" wide>
           <ul className="list">
-            <li><b>Where PACE-2 wins:</b> W4 at P ≥ 16 ({reg["W4 big"]?.pace2} of {reg["W4 big"]?.cells} cells) and the Wikimedia day ({reg["W2"]?.pace2} of {reg["W2"]?.cells}).</li>
-            <li><b>Where it loses:</b> CheckCo* takes W4 at P ≤ 8 ({reg["W4 small"]?.checkco} of {reg["W4 small"]?.cells}) and the low-skew Bluesky control, usually without splitting at all; PACE-lazy takes the taxi cells.</li>
-            <li><b>Honesty notes:</b> latency is simulated (routing is validated against Flink, timing is not); CheckCo* and D-/W-Choices* are reimplemented from summaries; PACE-2 is a revision made after earlier losses, tuned on separate data and frozen before these runs.</li>
+            <li><b>Where PACE-2 wins:</b> W4 at P ≥ 16 ({bigP2.wins} of {bigP2.cells} cells) and the Wikimedia day ({w2P2.wins} of {w2P2.cells}).</li>
+            <li><b>Where it loses:</b> CheckCo* takes W4 at P ≤ 8 ({smallCc.wins} of {smallCc.cells}) and the low-skew Bluesky control ({w3Cc.wins} of {w3Cc.cells}), usually without splitting at all; PACE-lazy takes {w1Lazy.wins} of {w1Lazy.cells} taxi cells.</li>
+            <li><b>Read with care:</b> latency is simulated (routing is checked against Flink, timing is not); {h.tied} cells were exact ties, broken alphabetically in the published tally; CheckCo* and D-/W-Choices* are reimplemented from summaries; PACE-2 is a revision made after earlier losses, tuned on separate data and frozen before these runs.</li>
           </ul>
         </Card>
       </div>
@@ -129,11 +135,10 @@ function Kpi({ label, value, note, accent }: { label: string; value: React.React
 
 function ReplayTab({ data }: { data: Data }) {
   const rows = useReplay();
-  const ws = useMemo(() => winners(data.fresh), [data]);
   return (
-    <Card title="Watch the partitioners route the same stream"
-      sub="Each bar is one worker's utilisation in a 10 s epoch (1.0 = saturated; red past it). The dark cap marks the queue still waiting. Runs are re-simulated with exactly the fresh-evaluation configuration and match the stored results epoch for epoch. Latency is simulated.">
-      {rows ? <Replay rows={rows} scenarios={data.scenarios} winners={ws} /> : <div className="loading">Loading replay (3.5 MB)…</div>}
+    <Card title="Replay: the partitioners on the same stream"
+      sub="A replay of precomputed simulator output, not a live stream. Each bar is one worker's utilisation in a 10 s window (1.0 = saturated; red past it); the dark cap marks the queue still waiting. Runs are re-simulated with exactly the fresh-evaluation configuration and match the stored results window for window.">
+      {rows ? <Replay rows={rows} scenarios={data.scenarios} winners={data.winners} /> : <div className="loading">Loading replay (3.5 MB)…</div>}
     </Card>
   );
 }
@@ -146,7 +151,8 @@ function Fresh({ data }: { data: Data }) {
     policy, label: g[0].policy_label, att: d3.mean(g, (r) => r.attainment)!, lo: d3.min(g, (r) => r.attainment)!,
     fan: d3.mean(g, (r) => r.extra_partials)!, extra: [["Cells", String(g.length)]] as [string, string][],
   })).sort((a, b) => byOrder(a.policy, b.policy));
-  const ws = winners(data.fresh).filter((w) => !ds || w.dataset === ds);
+  const ws = data.winners.filter((w) => !ds || w.dataset === ds);
+  const tied = ws.filter((w) => w.tied);
   return (
     <>
       <div className="controls">
@@ -158,15 +164,27 @@ function Fresh({ data }: { data: Data }) {
         </label>
       </div>
       <div className="grid">
-        <Card wide title="Attainment against extra partials" sub="Mean over the selected cells; the vertical line runs down to the policy's worst cell. Dotted: the 0.9 target.">
+        <Card wide title="Attainment against extra partials" sub={`Historical fresh-data evaluation, ${ws.length} cells, seed means. Mean over the selected cells; the vertical line runs down to the policy's worst cell. Dotted: the 0.9 target. Simulated.`}>
           <Frontier rows={pts} height={340} labelAll />
         </Card>
-        <Card wide title="Winner of every cell" sub="Fewest extra partials among policies with attainment ≥ 0.9; if none reaches it, highest attainment. Below each winner: PACE-2's attainment and extra partials in that cell.">
+        <Card wide title="Winner of every cell (regime map)" sub="Fewest extra partials among policies with attainment ≥ 0.9; if none reaches it, highest attainment (analysis/scoring.py). Below each winner: PACE-2's attainment and extra partials in that cell. †: a tie.">
           <WinnerGrid rows={ws} />
         </Card>
-        <Card wide title="Tally" sub="Pareto: cells where no other policy is at least as good on both attainment and partials and better on one.">
-          <TallyTable rows={tally(data.fresh, ds || null)} />
+        <Card wide title="Tally" sub="Wins as published. Ties were broken alphabetically then; the rule declared for new evaluations (higher attainment, then shared) is shown alongside, as a disclosure, not a claim. Pareto: no other policy at least as good on both attainment and partials and better on one.">
+          <TallyTable rows={tally(data, ds || null)} />
         </Card>
+        {tied.length > 0 && (
+          <Card wide title={`Tied cells (${tied.length} of ${ws.length})`} sub="Policies with equal extra partials that all meet 0.9.">
+            <ul className="list">
+              {tied.map((w) => (
+                <li key={`${w.dataset}${w.cell}${w.P}`}>
+                  <b>{w.dataset} · {w.cell} · P = {w.P}:</b> {w.tied.split("|").map(label).join(", ")}. Published winner {w.winner_label};
+                  declared rule {w.winner_declared.split("|").map(label).join(" + ")}.
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
       </div>
     </>
   );
@@ -205,7 +223,7 @@ function Experiments({ data }: { data: Data }) {
         </div>
       </div>
       <div className="grid">
-        <Card wide title="Every policy in every setting" sub="Mean over seeds. Darker is better: higher attainment, or fewer extra partials. Point at a cell for every number.">
+        <Card wide title="Earlier experiments: every policy in every setting" sub="Historical runs (original PACE and the first revision; PACE-2 did not exist yet). Mean over seeds. Darker is better: higher attainment, or fewer extra partials. Point at a cell for every number. Simulated.">
           <ExpHeat rows={data.experiments.filter((r) => r.experiment === ex)} metric={metric} />
         </Card>
         <Card title="How skewed the real traces are" sub="Imbalance under hash routing (max ÷ mean worker load, median epoch). Dashed: the balls-into-bins floor of a uniform stream.">
@@ -233,15 +251,18 @@ function Gates({ data }: { data: Data }) {
               <tr><td>G1</td><td>Measured per-key cost CV ≥ 0.3 on a real workload</td><td><span className="status warn">Not measured</span>: only proxies (W1 fare, W2 comment length); E5 uses synthetic cost</td></tr>
               <tr><td>G2</td><td>Forecast MAE ≤ 0.8 × EWMA MAE on W1</td><td><span className="status bad">Fails</span>: ratio {f2(fc("60 s") ?? NaN)} at 60 s, {f2(fc("15 min") ?? NaN)} at 15 min</td></tr>
               <tr><td>G3</td><td>PACE meets the SLO with ≤ 0.8 × the fan-out of D-Choices / CheckCo</td><td><span className="status ok">Passes</span> against D-Choices* and PKG; <span className="status bad">fails</span> against CheckCo* (original PACE, W4 grid)</td></tr>
-              <tr><td>G4</td><td>No baseline beats PACE everywhere</td><td><span className="status ok">Holds on fresh data</span>: no policy beats PACE-2 on both attainment and partials; Shuffle (B3) attains more at far higher cost</td></tr>
+              <tr><td>G4</td><td>No baseline beats PACE everywhere</td><td><span className="status ok">Holds on fresh data, on means</span>: averaged over all fresh cells no policy beats PACE-2 on both attainment and partials (Shuffle attains more at far higher cost). Per cell, other policies do win (see Results)</td></tr>
             </tbody>
           </table>
         </div>
       </Card>
+      <Card wide title="Measured in Flink: routing only" sub="Measured, not simulated: the same synthetic trace routed by the simulator and by a Flink MiniCluster; per-subtask record counts compared (E0-lite). Latency and throughput in Flink are not measured yet (backlog T09).">
+        <FidelityTable rows={data.fidelity} />
+      </Card>
       <Card title="How the numbers are made">
         <dl className="defs">
-          <dt>SLO attainment</dt><dd>Fraction of scored 10 s epochs whose simulated p99 latency is within T = 5 × the uncontended p99. Warm-up epochs are not scored.</dd>
-          <dt>Extra partials</dt><dd>Partial results per window beyond one per key: the merge and state cost of splitting.</dd>
+          <dt>SLO attainment</dt><dd>Fraction of scored windows (10 s; 60 s for W1) whose simulated p99 response time is within T = 5 × the uncontended p99. Warm-up windows are not scored.</dd>
+          <dt>Extra partials</dt><dd>Partial results per window beyond one per key: a proxy for the merge and state cost of splitting. CPU, memory and network bytes are not measured.</dd>
           <dt>Capacity</dt><dd>Workers sized so the reference epoch runs at load 0.75: the mean epoch on W4, the 95th-percentile epoch on the diurnal real traces.</dd>
           <dt>Fresh data</dt><dd>W4 seeds 4–5, a different Wikimedia day, a new Bluesky replay and unused taxi days, none seen by design or tuning.</dd>
           <dt>Starred baselines</dt><dd>CheckCo*, D-Choices*, W-Choices* are provisional reimplementations from published summaries.</dd>

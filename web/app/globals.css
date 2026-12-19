@@ -173,3 +173,5 @@ select {
   .card { padding: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .fade, .grow { animation: none; } rect.ease { transition: none; } }
+.muted { color: var(--muted); }
+.grid + .grid, .grid + .controls { margin-top: 18px; }

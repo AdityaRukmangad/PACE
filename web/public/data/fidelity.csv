@@ -1,0 +1,16 @@
+policy,flink_policy,P,epochs,exact_epochs,max_rel_worker_diff,mean_rel_worker_diff,lambda_sim_median,lambda_flink_median,lambda_abs_diff_max,plan_rows,policy_label
+hash,hash,4,60,1.0,0.0,0.0,1.5432,1.5432,0.0,0,Hash (B1)
+pace,plan,4,60,0.033333,0.00141,0.000341,1.0149,1.0148,0.001,31081,PACE
+checkco,plan,4,60,1.0,0.0,0.0,1.0199,1.0199,0.0,35419,CheckCo*
+pkg,pkg,4,60,0.0,0.00563,0.00127,1.0012,1.001,0.0044,189473,PKG
+shuffle,shuffle,4,60,1.0,0.0,0.0,1.0,1.0,0.0,200672,Shuffle (B3)
+hash,hash,8,60,1.0,0.0,0.0,1.7334,1.7334,0.0,0,Hash (B1)
+pace,plan,8,60,0.033333,0.003566,0.000796,1.0278,1.0278,0.0028,37429,PACE
+checkco,plan,8,60,0.3,0.001255,0.000106,1.0402,1.0402,0.0008,41157,CheckCo*
+pkg,pkg,8,60,0.0,0.117021,0.004958,1.2186,1.2192,0.0248,213199,PKG
+shuffle,shuffle,8,60,1.0,0.0,0.0,1.0,1.0,0.0,221117,Shuffle (B3)
+hash,hash,16,60,1.0,0.0,0.0,2.856,2.856,0.0,0,Hash (B1)
+pace,plan,16,60,0.033333,0.007037,0.001751,1.048,1.0484,0.008,40811,PACE
+checkco,plan,16,60,0.116667,0.002408,0.000205,1.0656,1.0656,0.0016,44250,CheckCo*
+pkg,pkg,16,60,0.0,0.059163,0.007616,1.9704,1.9752,0.016,226458,PKG
+shuffle,shuffle,16,60,0.0,0.0016,0.0012,1.0,1.0016,0.0016,231070,Shuffle (B3)

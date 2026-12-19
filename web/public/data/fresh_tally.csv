@@ -1,0 +1,51 @@
+dataset,policy,policy_label,wins,wins_declared,shared_declared,pareto,met,cells,att_mean,att_min,fan_mean
+All,pace2,PACE-2,16,17,0,29,34,35,0.949436,0.89434,32.417609
+All,checkco,CheckCo*,13,10,0,26,15,35,0.759818,0.0,5.674834
+All,pace_lazy,PACE-lazy,4,6,0,22,10,35,0.707105,0.015278,7.832211
+All,dchoices,D-Choices*,2,2,0,18,19,35,0.677659,0.0,336.321335
+All,shuffle,Shuffle (B3),0,0,0,25,35,35,0.983253,0.960647,2564.40664
+All,hash,Hash (B1),0,0,0,21,2,35,0.175026,0.0,0.0
+All,pkg,PKG,0,0,0,16,17,35,0.518025,0.0,309.880284
+All,wchoices,W-Choices*,0,0,0,16,24,35,0.915511,0.669444,478.613649
+All,salting,Static salting (B4),0,0,0,11,2,35,0.175015,0.0,1.873121
+All,pace,PACE,0,0,0,7,25,35,0.893449,0.643056,68.130325
+W1 taxi,pace_lazy,PACE-lazy,3,3,0,3,3,3,0.942593,0.931597,0.005341
+W1 taxi,pace2,PACE-2,0,0,0,3,3,3,0.97047,0.959673,18.675711
+W1 taxi,shuffle,Shuffle (B3),0,0,0,3,3,3,0.984821,0.975942,334.433201
+W1 taxi,wchoices,W-Choices*,0,0,0,3,3,3,0.981233,0.971925,109.518022
+W1 taxi,dchoices,D-Choices*,0,0,0,2,3,3,0.969643,0.961806,55.866716
+W1 taxi,pkg,PKG,0,0,0,2,3,3,0.969874,0.9625,55.874603
+W1 taxi,hash,Hash (B1),0,0,0,1,0,3,0.531862,0.046577,0.0
+W1 taxi,pace,PACE,0,0,0,1,3,3,0.95916,0.956448,11.602596
+W1 taxi,checkco,CheckCo*,0,0,0,0,2,3,0.922454,0.896577,0.152811
+W1 taxi,salting,Static salting (B4),0,0,0,0,0,3,0.531729,0.046181,0.518353
+W2 wiki,pace2,PACE-2,5,5,0,8,9,9,0.962114,0.918597,25.47586
+W2 wiki,dchoices,D-Choices*,2,2,0,5,5,9,0.848109,0.56974,21.913751
+W2 wiki,checkco,CheckCo*,1,1,0,9,1,9,0.807885,0.660402,8.514775
+W2 wiki,pace_lazy,PACE-lazy,1,1,0,9,1,9,0.683281,0.046099,12.334323
+W2 wiki,shuffle,Shuffle (B3),0,0,0,9,9,9,0.992798,0.987116,113.394169
+W2 wiki,hash,Hash (B1),0,0,0,7,0,9,0.091428,0.0,0.0
+W2 wiki,wchoices,W-Choices*,0,0,0,5,9,9,0.977712,0.964263,61.960433
+W2 wiki,pkg,PKG,0,0,0,3,3,9,0.324144,0.0,8.398857
+W2 wiki,pace,PACE,0,0,0,1,4,9,0.852881,0.653586,29.221119
+W2 wiki,salting,Static salting (B4),0,0,0,1,0,9,0.091428,0.0,7.111111
+W3 likes,checkco,CheckCo*,3,2,0,2,3,3,0.923989,0.912668,0.0
+W3 likes,dchoices,D-Choices*,0,0,0,3,3,3,0.984187,0.97628,82.01779
+W3 likes,pkg,PKG,0,0,0,3,3,3,0.984187,0.97628,82.01779
+W3 likes,wchoices,W-Choices*,0,0,0,3,3,3,0.984187,0.97628,82.01779
+W3 likes,pace,PACE,0,0,0,2,3,3,0.926146,0.92345,0.061456
+W3 likes,pace_lazy,PACE-lazy,0,1,0,2,3,3,0.921473,0.915364,0.000359
+W3 likes,shuffle,Shuffle (B3),0,0,0,1,3,3,0.978437,0.960647,251.369632
+W3 likes,hash,Hash (B1),0,0,0,0,2,3,0.906199,0.865768,0.0
+W3 likes,pace2,PACE-2,0,0,0,0,2,3,0.913926,0.89434,0.035939
+W3 likes,salting,Static salting (B4),0,0,0,0,2,3,0.906199,0.865768,0.0
+W4 synthetic,pace2,PACE-2,11,12,0,18,20,20,0.945903,0.913889,42.459931
+W4 synthetic,checkco,CheckCo*,9,7,0,15,9,20,0.689167,0.0,6.076389
+W4 synthetic,hash,Hash (B1),0,0,0,13,0,20,0.049444,0.0,0.0
+W4 synthetic,shuffle,Shuffle (B3),0,0,0,12,20,20,0.979444,0.961111,4348.813819
+W4 synthetic,salting,Static salting (B4),0,0,0,10,0,20,0.049444,0.0,0.000208
+W4 synthetic,dchoices,D-Choices*,0,0,0,8,8,20,0.511181,0.0,558.018472
+W4 synthetic,pace_lazy,PACE-lazy,0,1,0,8,3,20,0.650347,0.015278,8.155069
+W4 synthetic,pkg,PKG,0,0,0,8,8,20,0.467569,0.0,517.827153
+W4 synthetic,wchoices,W-Choices*,0,0,0,5,9,20,0.867361,0.669444,780.961319
+W4 synthetic,pace,PACE,0,0,0,3,15,20,0.896944,0.643056,104.328958

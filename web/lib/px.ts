@@ -1,4 +1,5 @@
 import * as d3 from "d3";
+import { POLICY_STYLE } from "./policy_style";
 
 /** Policy identity: colour follows the policy, never its rank. */
 export const ORDER = [
@@ -6,26 +7,20 @@ export const ORDER = [
   "hash", "salting", "local_global",
 ];
 
-export const LABEL: Record<string, string> = {
-  pace2: "PACE-2", checkco: "CheckCo*", wchoices: "W-Choices*", dchoices: "D-Choices*",
-  pkg: "PKG", shuffle: "Shuffle (B3)", pace: "PACE", pace_lazy: "PACE-lazy",
-  hash: "Hash (B1)", salting: "Static salting (B4)", local_global: "Local-global (B2)",
-};
-
-const SERIES = ["#2f6fdb", "#ec6b2d", "#0fa37f", "#e3a008", "#e0609a", "#3f8f2f", "#7353d6", "#d94848"];
-export const MUTED = "#b4b0a8";
+/** Non-policy series (datasets, traces): the paper's categorical slots (analysis/style.py). */
+const SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+export const MUTED = "#9c9c9c";
 export const CRITICAL = "#d0342c";
 
+/** Same label and colour as the paper figures (generated from analysis/style.py). */
 export function color(p: string): string {
-  const i = ORDER.indexOf(p);
-  if (p === "hash" || p === "salting" || i < 0 || i >= SERIES.length) return MUTED;
-  return SERIES[i];
+  return POLICY_STYLE[p]?.color ?? MUTED;
 }
 
 /** Colours for non-policy series (datasets, traces). */
 export const series = (i: number) => SERIES[i % SERIES.length];
 
-export const label = (p: string) => LABEL[p] ?? p;
+export const label = (p: string) => POLICY_STYLE[p]?.label ?? p;
 export const f2 = d3.format(".2f");
 export const f3 = d3.format(".3f");
 export function fp(v: number): string {

@@ -19,7 +19,7 @@ import pandas as pd
 from analysis import scoring
 from analysis.figures import RES, TAB_MD, TAB_TEX
 from analysis.scoring import EXCLUDED, TARGET
-from analysis.style import FULL_W, TEXT2, setup, style
+from analysis.style import COL_W, FULL_W, TEXT2, setup, style
 
 FRESH = {"fresh_w2": "W2 wiki", "fresh_w3": "W3 likes", "fresh_w4_grid": "W4 (synthetic)",
          "fresh_w1": "W1 taxi"}  # fmt: skip
@@ -165,6 +165,50 @@ def figure(m: pd.DataFrame):
     _save(fig, "fresh_pareto_w4synthetic_w1_w2_w3")
 
 
+def regime_map(w: pd.DataFrame):
+    """W4 synthetic: winner of each (skew s, P) cell under the published rule; † marks a tie,
+    with the declared-rule winner (attainment, then shared wins) named under it."""
+    from matplotlib.patches import Patch
+
+    from analysis.figures import _save
+
+    setup()
+    w4 = w[w.exp.str.startswith("W4")].copy()
+    if w4.empty:
+        return
+    w4["s"] = w4.cell.str.removeprefix("s=").astype(float)
+    new = winners(load(), "attainment_then_shared").set_index(["exp", "cell", "P"]).winners
+    ss, ps = sorted(w4.s.unique()), sorted(w4.P.unique())
+    fig, ax = plt.subplots(figsize=(COL_W, 1.9))
+    seen = []
+    for r in w4.itertuples():
+        x, y = ps.index(r.P), ss.index(r.s)
+        lab, col, _ = style(r.winner)
+        ax.add_patch(plt.Rectangle((x - 0.47, y - 0.45), 0.94, 0.9, color=col, alpha=0.85, lw=0))
+        tied = len(r.tied) > 1
+        txt = lab + (" †" if tied else "")
+        decl = new.loc[(r.exp, r.cell, r.P)]
+        if tied and decl[0] != r.winner:
+            txt += f"\n({style(decl[0])[0]})"
+        ax.text(x, y, txt, ha="center", va="center", fontsize=5.5, color="white")
+        if r.winner not in seen:
+            seen.append(r.winner)
+    ax.set_xticks(range(len(ps)), [str(p) for p in ps])
+    ax.set_yticks(range(len(ss)), [f"{s:g}" for s in ss])
+    ax.set_xlim(-0.5, len(ps) - 0.5)
+    ax.set_ylim(-0.5, len(ss) - 0.5)
+    ax.set_xlabel("parallelism P")
+    ax.set_ylabel("Zipf skew s")
+    ax.tick_params(length=0)
+    ax.grid(False)
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+    ax.legend(handles=[Patch(color=style(p)[1], label=style(p)[0]) for p in seen],
+              loc="upper center", bbox_to_anchor=(0.5, -0.32), ncol=len(seen), fontsize=6,
+              frameon=False)  # fmt: skip
+    _save(fig, "fresh_regime_map_w4synthetic")
+
+
 def main():
     m = load()
     if m is None:
@@ -177,6 +221,7 @@ def main():
     write_tables(w, t, len(w))
     write_ties(m, w)
     figure(m)
+    regime_map(w)
     print(w.groupby("exp").winner.value_counts().to_string())
     print(t.round(3).to_string())
     return m, w, t

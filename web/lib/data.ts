@@ -1,6 +1,7 @@
 "use client";
 import * as d3 from "d3";
 import { useEffect, useState } from "react";
+import type { Tally, Winner } from "./score";
 
 export type FreshRow = {
   dataset: string; cell: string; P: number; policy: string; policy_label: string;
@@ -28,9 +29,15 @@ export type Scenario = {
   t_slo: number; from_epoch: number; to_epoch: number; synthetic: boolean;
 };
 
+export type FidelityRow = {
+  policy: string; policy_label: string; flink_policy: string; P: number; epochs: number;
+  exact_epochs: number; max_rel_worker_diff: number; lambda_sim_median: number;
+  lambda_flink_median: number;
+};
+
 export type Data = {
-  fresh: FreshRow[]; ablation: AblRow[]; experiments: ExpRow[]; skew: SkewRow[];
-  forecast: ForecastRow[]; scenarios: Scenario[];
+  fresh: FreshRow[]; winners: Winner[]; tally: Tally[]; ablation: AblRow[]; experiments: ExpRow[];
+  skew: SkewRow[]; forecast: ForecastRow[]; scenarios: Scenario[]; fidelity: FidelityRow[];
 };
 
 // d3.autoType reads "True"/"False" (pandas) as text: normalise them.
@@ -56,11 +63,12 @@ export function useData(): { data: Data | null; error: string | null } {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     Promise.all([
-      csv<FreshRow>("fresh_cells"), csv<AblRow>("ablation"), csv<ExpRow>("experiments"),
-      csv<SkewRow>("hash_skew"), csv<ForecastRow>("forecast"), csv<Scenario>("replay_scenarios"),
+      csv<FreshRow>("fresh_cells"), csv<Winner>("fresh_winners"), csv<Tally>("fresh_tally"),
+      csv<AblRow>("ablation"), csv<ExpRow>("experiments"), csv<SkewRow>("hash_skew"),
+      csv<ForecastRow>("forecast"), csv<Scenario>("replay_scenarios"), csv<FidelityRow>("fidelity"),
     ])
-      .then(([fresh, ablation, experiments, skew, forecast, scenarios]) =>
-        setData({ fresh, ablation, experiments, skew, forecast, scenarios }))
+      .then(([fresh, winners, tally, ablation, experiments, skew, forecast, scenarios, fidelity]) =>
+        setData({ fresh, winners, tally, ablation, experiments, skew, forecast, scenarios, fidelity }))
       .catch((e) => setError(String(e)));
   }, []);
   return { data, error };
