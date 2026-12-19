@@ -198,6 +198,10 @@ def fresh(m: Macros):
     fr.write_ties(mm, w)
     m.add("FreshCells", str(len(w)))
     m.add("FreshTiedCells", str(int((w.tied.str.len() > 0).sum())))
+    wd = fr.winners(mm, "attainment_then_shared")
+    td = fr.scoring.tally(wd, mm)  # declared tie rule: disclosed, not claimed
+    for pol in ("pace2", "checkco"):
+        m.add(f"FreshDeclared{camel(pol)}Wins", str(int(td.wins.get(pol, 0))))
     for pol, r in t.iterrows():
         c = camel(pol)
         m.add(f"Fresh{c}Wins", str(int(r.wins)))

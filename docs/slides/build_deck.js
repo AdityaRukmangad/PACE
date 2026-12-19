@@ -204,14 +204,14 @@ async function main() {
     ], "Takeaway: the 2024–25 frontier is cheaper, finer splitting, still judged by imbalance and throughput, not latency.",
       "These balance tuple counts. Our E5 experiment shows why that matters: once per-key cost varies, balanced counts no longer mean balanced work."],
     ["Literature Review IV: 2026 Frontier and Industry", [
-      ["2026", "Sa-Stream, IEEE TSC", "Predicts hot keys to split them ahead of time", "Closest work; not reimplemented"],
-      ["2026", "Pd-Stream, IEEE TMC", "Skew-aware partitioning for distributed streams", "Closest work; not reimplemented"],
+      ["2026", "Sa-Stream, IEEE TSC", "Predicts key frequencies; adaptive hot-key threshold suppresses needless splits", "Closest work; not reimplemented"],
+      ["2026", "Pd-Stream, IEEE TMC", "Popularity-aware grouping: hot and cold keys routed differently", "Closest work; not reimplemented"],
       ["2026", "StreamShield (ByteDance), arXiv", "Production Flink: maps each key to a bounded set of tasks", "Only where limited data loss is tolerable"],
       ["2026", "CheckCo, arXiv", "Splits only keys above a worker's mean load, re-planned at checkpoints", "Datasets not public; our strongest rival"],
       ["2026", "Fugue, VLDB", "Online elasticity: background state transfer", "Elasticity, not routing"],
       ["Current", "Flink SQL tuning (industry)", "Local-global two-phase and split-distinct aggregation", "Never compared with academic schemes"],
     ], "Takeaway: industry now splits hot keys too; CheckCo became our strongest baseline and wins at small scale.",
-      "Sa-Stream and Pd-Stream are the closest published work; we have not reimplemented them. CheckCo was reimplemented from its paper (CheckCo*) and turned out to be the strongest rival: it wins 13 of 35 fresh cells."],
+      "Sa-Stream and Pd-Stream are the closest published work; we have not reimplemented them. CheckCo was reimplemented from its published summary (CheckCo*, provisional) and turned out to be the strongest rival: it wins 13 of 35 fresh cells."],
   ];
   for (const [title, rows, take, notes] of lit) {
     const s = slide("Literature review", title, notes);
@@ -254,9 +254,9 @@ async function main() {
     ], { space: 7 }), 0.95, 2.9, 5.1, 3.2, { fontSize: 15 });
     const claims = [
       ["target", "SLO-constrained minimum fan-out", "G6: fewest splits that keep every worker under a cap derived from the p99 target"],
-      ["scale", "Cost-weighted, uncertainty-aware loads", "G5: plan on rate × measured cost, with an upper-quantile margin"],
+      ["scale", "Cost-weighted, uncertainty-aware loads", "G5: plan on rate × per-key cost (simulated, not measured), with an upper-quantile margin"],
       ["lock", "Re-planning without state migration", "Routing changes only at window ends; two-stage aggregation stays exact"],
-      ["flask", "An open comparative study", "G1–G3: 11 policies, 3 real traces + synthetic, Flink-checked routing"],
+      ["flask", "An open comparative study", "G1–G3: 11 partitioners, 3 real traces + synthetic, Flink-checked routing"],
     ];
     claims.forEach(([ic, h, d], i) => {
       const y = 2.15 + i * 1.03;
@@ -305,7 +305,7 @@ async function main() {
       { text: "subject to   ρ_i ≤ C(T) for every worker i", options: { breakLine: true, bold: true, color: HEX.navy } },
       { text: " ", options: { breakLine: true, fontSize: 8 } },
       { text: "ρ_i: worker load = cold keys + pieces ℓ_k / s_k", options: { breakLine: true } },
-      { text: "ℓ_k = rate × measured cost (not tuple count)", options: { breakLine: true } },
+      { text: "ℓ_k = rate × per-key cost (not tuple count)", options: { breakLine: true } },
       { text: "C(T): utilisation cap from the p99 target (M/G/1), corrected online", options: { breakLine: true } },
       { text: "F counts partial results and state copies per window" },
     ], 7.4, 3.05, 5.05, 3.0, { fontSize: 14.5, fontFace: "Calibri", paraSpaceAfter: 6 });
@@ -316,7 +316,7 @@ async function main() {
   {
     const s = slide("Problem", "Objectives and Outcome", "Each objective from the proposal with its outcome. Two changed: latency is measured in a simulator whose routing is validated against Flink, not on a Flink cluster, so the throughput target was replaced by SLO attainment. We report this rather than hide it.");
     const rows = [
-      ["Build an open testbed with swappable partitioners", "11 policies in the simulator; hash, round-robin, PKG and planned routing run in Flink", "Met", HEX.green],
+      ["Build an open testbed with swappable partitioners", "11 partitioners in the simulator; hash, round-robin, PKG and planned routing run in Flink", "Met", HEX.green],
       ["Test on replayed real traces", "2 months NYC TLC, 2 h + 24 h Wikimedia and Bluesky, plus synthetic W4", "Met", HEX.green],
       ["Beat hash routing under skew", "Hash meets the target in 2 of 35 fresh cells; PACE-2 in 34 of 35 (simulated latency)", "Met, metric changed", HEX.orange],
       ["Fewer splits than always-split baselines at the same p99", "≈1 % of D-Choices*/PKG extra partials (W4); 15 % on NYC trips. Not vs CheckCo*", "Partly met", HEX.orange],
@@ -394,12 +394,12 @@ async function main() {
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Proposed algorithm" });
     s.addText("Proposed Algorithm: PACE", { placeholder: "title" });
-    s.addNotes("PACE stands for predictive, cost-aware, SLO-driven key splitting. Each window it forecasts each hot key's load, multiplies by measured cost, turns the latency target into a utilisation cap, and builds the cheapest plan that fits under the cap. The plan applies from the next window boundary, so no state is migrated.");
+    s.addNotes("PACE stands for predictive, cost-aware, SLO-driven key splitting. Each window it forecasts each hot key's load, multiplies by per-key cost, turns the latency target into a utilisation cap, and builds the cheapest plan that fits under the cap. The plan applies from the next window boundary, so no state is migrated.");
     text(s, "Predictive · cost-aware · SLO-driven key splitting, re-planned every window", 0.67, 1.95, 12.0, 0.4, { fontSize: 16, italic: true, color: C.accent2 });
     const steps = [
-      ["magnify", "1 · Track", "SpaceSaving keeps the hot keys; cold keys stay hashed"],
+      ["magnify", "1 · Track", "Exact per-window counts find the hot keys; cold keys stay hashed"],
       ["chart", "2 · Forecast", "EWMA (+ seasonal) share of next window, with an upper-quantile margin"],
-      ["gauge", "3 · Weigh", "load ℓ_k = rate × measured cost (1 in 64 records timed)"],
+      ["gauge", "3 · Weigh", "load ℓ_k = rate × per-key cost (simulator: true cost + 10 % noise)"],
       ["target", "4 · Cap", "p99 target T → utilisation cap C via M/G/1, corrected by a controller"],
       ["layers", "5 · Plan", "fewest pieces per key; place on least-loaded workers (list scheduling)"],
       ["clock", "6 · Apply", "switch at the window boundary; partials merge exactly downstream"],
@@ -663,8 +663,8 @@ async function main() {
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Evaluation and results" });
     s.addText("Correctness, Fidelity and Pre-Registered Gates", { placeholder: "title" });
-    s.addNotes("The Flink job is exact under every routing we tested, and the simulator's per-worker routing matches Flink within 0.8 % on average. We fixed five go/no-go gates before the study. Two pass, one is not measured, one fails and one passes only against two of three rivals. A failed gate is reported, not dropped.");
-    const tiles = [["Exact", "two-stage Flink result = single-stage for count, sum, HLL", "check"], ["0.8 %", "mean per-worker difference, simulator vs Flink routing", "server"], ["300 / 300", "Python and Java planners agree bit-for-bit", "code"]];
+    s.addNotes("The Flink job is exact under every routing we tested, and the simulator's per-worker routing matches Flink: the mean per-worker difference stays under 1 % for every policy and P (worst single window 11.7 %, PKG at P = 8). We fixed five go/no-go gates before the study. Two pass, one is not measured, one fails and one passes only against two of three rivals. A failed gate is reported, not dropped.");
+    const tiles = [["Exact", "two-stage Flink result = single-stage for count, sum, HLL", "check"], ["< 1 %", "mean per-worker routing difference, simulator vs Flink (worst window 11.7 %)", "server"], ["300 / 300", "Python and Java planners agree bit-for-bit", "code"]];
     tiles.forEach(([v, d, ic], i) => {
       const x = 0.67 + i * 4.07;
       card(s, x, 2.1, 3.86, 1.15, { fill: "FFFFFF" });
@@ -677,7 +677,7 @@ async function main() {
       ["G0", "A real workload has hash imbalance λ ≥ 2 at P = 16", st("Passes", HEX.green), "W2 wiki λ = 7.56 (floor 1.41)"],
       ["G1", "Measured per-key cost CV ≥ 0.3 on a real workload", st("Not measured", HEX.orange), "Only proxies (0.31–0.88); E5 uses synthetic cost"],
       ["G2", "Forecast error ≤ 0.8 × EWMA on W1", st("Fails", HEX.red), "Ratio 1.00 (60 s), 0.86 (15 min): forecast claim withdrawn"],
-      ["G3", "Meets SLO with ≤ 0.8 × the fan-out of D-Choices / CheckCo", st("Partly", HEX.orange), "0.8 % of D-Choices*/PKG; 11× CheckCo* (original PACE)"],
+      ["G3", "Meets SLO with ≤ 0.8 × the fan-out of D-Choices / CheckCo", st("Partly", HEX.orange), "≈ 1 % (0.008×) of D-Choices*/PKG partials; 11× CheckCo* (original PACE)"],
       ["G4", "No baseline beats PACE on attainment and fan-out", st("Holds", HEX.green), "Fresh data: none beats PACE-2 on both"],
     ].map((r) => r.map((c) => (typeof c === "string" ? { text: c } : c)));
     s.addTable([["Gate", "Condition", "Status", "Evidence"].map((h) => ({ text: h, options: { bold: true, color: "FFFFFF", fill: { color: HEX.navy } } })), ...rows], {
@@ -751,7 +751,7 @@ async function main() {
     "[9] B. Del Monte et al., “Rhino: Efficient management of very large distributed state for stream processing engines,” SIGMOD, 2020.",
     "[10] Z. Zvara et al., “System-aware dynamic partitioning for batch and streaming workloads,” arXiv:2105.15023, 2021.",
     "[11] R. Gu et al., “Meces: Latency-efficient rescaling via prioritized state migration,” USENIX ATC, 2022.",
-    "[12] E. Zapridou, I. Mytilinis, A. Ailamaki, “Dalton: Learned partitioning for distributed data streams,” PVLDB 16(3), 2023.",
+    "[12] E. Zapridou, I. Mytilinis, A. Ailamaki, “Dalton: Learned partitioning for distributed data streams,” PVLDB 16(3), 2022.",
     "[13] “An adaptive load balancing strategy for stateful join operator in skewed data stream environments (Aj-Stream),” FGCS, 2023.",
     "[14] S. Chen, D. Zuo, Z. Zhang, “FlexSP: (1+β)-choice based flexible stream partitioning for stateful operators,” ICPP, 2024.",
     "[15] G. Liu et al., “Adaptive key partitioning in distributed stream processing (FlexD),” CCF Trans. HPC 6(2), 2024.",
@@ -765,8 +765,8 @@ async function main() {
     "[21] “StreamShield: A production-proven resiliency solution for Apache Flink at ByteDance,” arXiv:2602.03189, 2026.",
     "[22] M. A. U. Nasir, R. Sadraei, “CheckCo: Checkpoint-coordinated load balancing for skewed event streams at scale,” arXiv:2611.22476, 2026.",
     "[23] Y. Zhang, Y. Mao, H.-A. Jacobsen, “Fugue: Online elasticity for distributed stateful stream processing,” PVLDB 19(11), 2026.",
-    "[24] “Sa-Stream,” IEEE Trans. Services Computing, 2026.",
-    "[25] “Pd-Stream,” IEEE Trans. Mobile Computing, 2026.",
+    "[24] Sun et al., “Skewness-aware stream partitioning: A key splitting suppression method for distributed stream processing (Sa-Stream),” IEEE Trans. Services Computing 19(4), 2026.",
+    "[25] Sun et al., “A popularity-aware discriminative grouping strategy in distributed stream computing systems (Pd-Stream),” IEEE Trans. Mobile Computing 25(6), 2026.",
     "[26] S. Henning et al., “ShuffleBench: A benchmark for large-scale data shuffling operations with distributed stream processing frameworks,” ICPE, 2024.",
     "[27] D. V. Lindley, “The theory of queues with a single server,” Math. Proc. Cambridge Phil. Soc., 1952.",
     "[28] R. L. Graham, “Bounds on multiprocessing timing anomalies,” SIAM J. Appl. Math., 1969.",

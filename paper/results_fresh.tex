@@ -14,9 +14,10 @@ Table~\ref{tab:fresh} gives the tally over \FreshCells{} cells; Fig.~\ref{fig:fr
 \item PACE-2 wins \FreshPaceTwoWins{} cells and reaches attainment 0.9 in \FreshPaceTwoMet{}.
 \item The runner-up is \FreshRunnerUp{} with \FreshRunnerUpWins{} wins.
 \item PACE-2 is the most frequent winner, but it does not win a majority of cells.
+\item \FreshTiedCells{} cells were exact ties (same extra partials, all meeting 0.9). As published, they were broken by policy name, which gave all of them to CheckCo*. Under the tie rule declared afterwards for new evaluations (higher attainment, then shared win), PACE-2 would have \FreshDeclaredPaceTwoWins{} wins and CheckCo* \FreshDeclaredCheckcoWins{}. We report the published tally and disclose the alternative; we do not claim it.
 \item Counting both PACE variants (PACE-2 and PACE-lazy), our design wins \FreshFamilyWins{} of \FreshCells{} cells. PACE-lazy's worst cell, however, is \FreshPaceLazyAttMin{}.
 \end{itemize}
-The wins split cleanly by regime:
+The wins split cleanly by regime (Fig.~\ref{fig:freshregime}):
 \begin{itemize}
 \item W4, $P\ge16$: PACE-2 wins \FreshWfourBigPaceTwo{} cells.
 \item W4, $P\le8$: CheckCo* wins \FreshWfourSmallCheckco{}, almost always with no split at all.
@@ -32,6 +33,12 @@ Paired over the cells (Wilcoxon signed-rank on cell means):
 \item vs.\ W-Choices*: attainment is statistically indistinguishable (\FreshVsWchoicesAttDiff{}, $p=\FreshVsWchoicesP$), at a median \FreshVsWchoicesFanRatio{} of its partials.
 \end{itemize}
 Mean attainment across all cells is \FreshPaceTwoAttMean{} for PACE-2. Among the other policies only round-robin (\FreshShuffleAttMean{}) is higher, at \FreshShuffleFan{} extra partials per window against PACE-2's \FreshPaceTwoFan{}. PACE-2's worst cell is \FreshPaceTwoAttMin{}. CheckCo*'s worst is \FreshCheckcoAttMin{} and W-Choices*'s is \FreshWchoicesAttMin{}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fresh_regime_map_w4synthetic.pdf}
+\caption{Fresh-data winner of each W4 synthetic cell by Zipf skew $s$ and parallelism $P$ (pre-registered rule; seed means, two seeds; simulated). $\dagger$: tied cell, broken by policy name as published; in brackets, the winner under the declared tie rule where it differs.}\label{fig:freshregime}
+\end{figure}
 
 \begin{table}[t]
 \caption{Fresh-data scoring of the frozen PACE-2 over \FreshCells{} (workload, $P$) cells (W4 synthetic, W1, W2, W3). Wins: pre-registered rule (fewest extra partials among policies with attainment $\ge0.9$). Pareto: cells where the policy is not dominated on (attainment, partials). Met: cells with attainment $\ge0.9$. Local-global (B2) excluded.}\label{tab:fresh}

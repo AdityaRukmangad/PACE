@@ -184,6 +184,8 @@
  "FreshDchoicesMet": "19",
  "FreshDchoicesPareto": "18",
  "FreshDchoicesWins": "2",
+ "FreshDeclaredCheckcoWins": "10",
+ "FreshDeclaredPaceTwoWins": "17",
  "FreshFamilyWins": "20",
  "FreshHashAttMean": 0.17502643511349852,
  "FreshHashAttMin": 0.0,
