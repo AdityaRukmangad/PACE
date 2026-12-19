@@ -114,6 +114,17 @@ One component removed at a time. Δ: paired mean change against frozen PACE-2 ov
 | W4 synthetic | setpoint β = 0.8 | 0.962 | 0.94 | 20 / 20 | 83.0 | +0.016 | 5.8e-06 | +41.0 |
 | W4 synthetic | PACE (original) | 0.897 | 0.64 | 15 / 20 | 104.3 | -0.049 | 0.00015 | +62.0 |
 
+## 2b. Exploratory variant pace_adaptive (T10, SIMULATED; not adopted)
+
+PACE-2 plus a cheaper plan first (whole keys, then ⌈load/cap⌉ pieces), accepted only with predicted max utilisation ≤ 0.9 × cap. It **failed its pre-declared tuning rule** (PACE-2 met 0.9 in 10 of 10 tuning cells, the best margin in 9; `analysis/tables/t10_tuning.md`), so PACE-2 remains the method. The margin was frozen at 0.10 and the variant characterised against PACE-2, paired: on new W4 seeds 6–8 (never used before) and, exploratory only, on reused real traces. Rule and protocol: docs/decisions.md (T10).
+
+| Set | Cells | Seeds/cell | Cells ≥ 0.9 (adaptive / PACE-2) | Mean attainment | Mean extra partials | Δ partials, median [min, max] | Wilcoxon p (att / partials) | Head-to-head (adaptive / PACE-2 / shared) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| W4 new seeds 6–8 (synthetic) | 20 | 3 | 19 / 19 | 0.942 / 0.951 | 42.9 / 43.6 | +0.0 [-2.9, +0.0] | 0.002 / 0.004 | 9 / 1 / 10 |
+| Real W2/W3, reused (exploratory) | 9 | 1 | 8 / 8 | 0.937 / 0.940 | 13.1 / 13.1 | +0.0 [-0.4, +0.0] |  /  | 2 / 1 / 6 |
+
+Reading: on the new W4 seeds pace_adaptive's routing differed from PACE-2's in 10 of 20 cells. There its attainment was always lower (worst cell -0.045) and its partials mostly lower (down to -2.9 per window; one cell +0.03); over all cells 42.9 vs 43.6. Both met 0.9 in the same 19 cells, so the scoring rule (fewest partials among qualifiers) gives the variant most head-to-head cells. The pre-declared tuning rule, which put attainment first, rejected it, and that rule stands. Wilcoxon tests use only cells with a non-zero difference (10 for attainment); the head-to-head compares these two policies only and is not comparable with the 35-cell tally above. The real-trace row reuses evaluation data and has one seed: exploratory.
+
 ## 3. Measured in Flink: routing only (MEASURED_FLINK)
 
 E0-lite: the same synthetic W4 trace routed by the simulator and by a Flink 1.20 MiniCluster; per-subtask record counts per window compared. This checks routing, not timing. Exactness of two-stage aggregation is checked by the MiniCluster tests (`docs/correctness.md`).

@@ -172,3 +172,12 @@ Each row: ID, question, answer, date, who decided. Defaults in TASKS.md apply un
   test runs only to characterise the variant. The cheaper plans save partials in some cells
   (W4 s 0.8 / 1.4, P 32) but lose attainment where the forecast under-predicts (W4 s 1.4, P 8:
   0.886 vs 0.942).
+- Test result (`analysis/tables/t10_test.md`, `t10_real.md`; RESULTS.md §2b). New W4 seeds
+  6–8, 20 cells × 3 seeds: both meet 0.9 in 19 cells. pace_adaptive's routing differs in 10
+  cells; there attainment is always lower (worst −0.045; Wilcoxon p = 0.002 over the 10) and
+  partials mostly lower (to −2.9 per window); mean extra partials 42.9 vs 43.6. Head-to-head
+  under the scoring rule: adaptive 9, PACE-2 1, shared 10. Real traces (reused, 1 seed,
+  exploratory): 8 vs 8 cells ≥ 0.9, differences in 3 of 9 cells, same direction. The
+  hypothesis (fewer partials at little cost) holds weakly: partials fall by ~2 %, at a
+  consistent small loss of attainment. The decision stands: not adopted, PACE-2 stays the
+  method; the variant is reported as exploratory.

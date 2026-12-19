@@ -123,6 +123,61 @@ def ablation(lines: list[str]) -> None:
     lines += [_table(tab, "llrrrrrrr"), ""]
 
 
+def adaptive(lines: list[str]) -> None:
+    f = DATA / "t10_adaptive.csv"
+    if not f.exists():
+        return
+    d = pd.read_csv(f).set_index("set")
+    lines += [
+        "## 2b. Exploratory variant pace_adaptive (T10, SIMULATED; not adopted)",
+        "",
+        "PACE-2 plus a cheaper plan first (whole keys, then ⌈load/cap⌉ pieces), accepted only "
+        "with predicted max utilisation ≤ 0.9 × cap. It **failed its pre-declared tuning rule** "
+        "(PACE-2 met 0.9 in 10 of 10 tuning cells, the best margin in 9; "
+        "`analysis/tables/t10_tuning.md`), so PACE-2 remains the method. The margin was frozen "
+        "at 0.10 and the variant characterised against PACE-2, paired: on new W4 seeds 6–8 "
+        "(never used before) and, exploratory only, on reused real traces. Rule and protocol: "
+        "docs/decisions.md (T10).",
+        "",
+    ]
+    names = {"t10_adaptive_w4": "W4 new seeds 6–8 (synthetic)",
+             "t10_adaptive_real": "Real W2/W3, reused (exploratory)"}  # fmt: skip
+    tab = pd.DataFrame({
+        "Set": [names.get(i, i) for i in d.index], "Cells": d.cells,
+        "Seeds/cell": d.seeds_per_cell,
+        "Cells ≥ 0.9 (adaptive / PACE-2)": d.met_adaptive.astype(str) + " / "
+        + d.met_pace2.astype(str),
+        "Mean attainment": d.att_mean_adaptive.map(lambda v: _f(v, 3)) + " / "
+        + d.att_mean_pace2.map(lambda v: _f(v, 3)),
+        "Mean extra partials": d.fan_mean_adaptive.map(lambda v: _f(v, 1)) + " / "
+        + d.fan_mean_pace2.map(lambda v: _f(v, 1)),
+        "Δ partials, median [min, max]": [f"{a:+.1f} [{b:+.1f}, {c:+.1f}]" for a, b, c in zip(
+            d.d_fan_median, d.d_fan_min, d.d_fan_max, strict=True)],
+        "Wilcoxon p (att / partials)": d.wilcoxon_p_att.map(lambda v: _f(v, 3)) + " / "
+        + d.wilcoxon_p_fan.map(lambda v: _f(v, 3)),
+        "Head-to-head (adaptive / PACE-2 / shared)": d.head_adaptive.astype(str) + " / "
+        + d.head_pace2.astype(str) + " / " + d.head_shared.astype(str),
+    })  # fmt: skip
+    lines += [_table(tab, "lrrrrrrrr"), ""]
+    w = d.loc["t10_adaptive_w4"] if "t10_adaptive_w4" in d.index else None
+    if w is not None:
+        lines += [
+            f"Reading: on the new W4 seeds pace_adaptive's routing differed from PACE-2's in "
+            f"{int(w.nonzero_fan)} of {int(w.cells)} cells. There its attainment was always "
+            f"lower (worst cell {w.d_att_min:+.3f}) and its partials mostly lower (down to "
+            f"{w.d_fan_min:+.1f} per window; one cell {w.d_fan_max:+.2f}); over all cells "
+            f"{w.fan_mean_adaptive:.1f} vs {w.fan_mean_pace2:.1f}. Both met 0.9 in the "
+            f"same {int(w.met_pace2)} cells, so the scoring rule (fewest partials among "
+            "qualifiers) gives the variant most head-to-head cells. The pre-declared tuning "
+            "rule, which put attainment first, rejected it, and that rule stands. "
+            "Wilcoxon tests use only cells with a non-zero difference "
+            f"({int(w.nonzero_att)} for attainment); the head-to-head compares these two "
+            "policies only and is not comparable with the 35-cell tally above. The real-trace "
+            "row reuses evaluation data and has one seed: exploratory.",
+            "",
+        ]
+
+
 def measured(lines: list[str]) -> None:
     f = pd.read_csv(DATA / "fidelity.csv")
     lines += [
@@ -280,6 +335,7 @@ def render() -> str:
     ]
     fresh(lines)
     ablation(lines)
+    adaptive(lines)
     measured(lines)
     measured_timing(lines)
     gates(lines)

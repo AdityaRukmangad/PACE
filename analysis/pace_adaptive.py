@@ -10,11 +10,13 @@ Rules are fixed in docs/decisions.md (2026-12-19, T10) before any run:
   real     t10_adaptive_real: exploratory reruns on reused evaluation traces.
 
     uv run python -m analysis.pace_adaptive
-Writes analysis/tables/t10_tuning.md, t10_test.md, t10_real.md (those whose inputs exist).
+Writes analysis/tables/t10_tuning.md, t10_test.md, t10_real.md (those whose inputs exist) and
+the aggregate web/public/data/t10_adaptive.csv (one row per set) used by RESULTS.md.
 """
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import numpy as np
@@ -25,6 +27,7 @@ from analysis.scoring import TARGET, cell_winner
 
 RES = Path("experiments/results")
 TAB = Path("analysis/tables")
+OUT_NAMES = {"t10_adaptive_w4": "t10_test.md", "t10_adaptive_real": "t10_real.md"}
 MARGINS = {"adapt_m0": 0.0, "adapt_m05": 0.05, "adapt_m10": 0.10}
 
 
@@ -43,6 +46,8 @@ def _load(name: str) -> pd.DataFrame | None:
 def _cells(d: pd.DataFrame) -> pd.DataFrame:
     """Seed means per (workload variant, P, policy)."""
     key = ["workload", "P", "policy"]
+    # a W4 trace name carries its generator seed: the cell is the trace without it
+    d = d.assign(workload=d.workload.str.replace(r"_seed\d+", "", regex=True))
     return d.groupby(key, as_index=False).agg(
         att=("slo_attainment", "mean"), fan=("fanout_extra_mean", "mean"), n=("seed", "size")
     )
@@ -97,6 +102,8 @@ def paired(test: pd.DataFrame, a: str = "pace_adaptive", b: str = "pace2"):
         "d_fan_median": float(d_fan.median()),
         "d_fan_min": float(d_fan.min()),
         "d_fan_max": float(d_fan.max()),
+        "nonzero_att": int((np.abs(d_att) > 1e-12).sum()),
+        "nonzero_fan": int((np.abs(d_fan) > 1e-12).sum()),
         "wilcoxon_p_att": wx(d_att.to_numpy()),
         "wilcoxon_p_fan": wx(d_fan.to_numpy()),
         **{f"head_{k}": v for k, v in head.items()},
@@ -107,9 +114,8 @@ def paired(test: pd.DataFrame, a: str = "pace_adaptive", b: str = "pace2"):
 
 
 def _short(wl: str) -> str:
-    if wl.startswith("w4"):
-        return "W4 s=" + wl.split("_s")[1].split("_")[0]
-    return wl
+    m = re.search(r"zipf_s([\d.]+)_", wl)
+    return f"W4 s={m.group(1)}" if m else wl.removesuffix("_e10s")
 
 
 def main() -> None:
@@ -128,11 +134,13 @@ def main() -> None:
         "t10_adaptive_w4": "T10 test: new W4 seeds 6-8 (SIMULATED, synthetic)",
         "t10_adaptive_real": "T10 exploratory: reused real traces (SIMULATED)",
     }
+    rows = []
     for name, title in sets.items():
         d = _load(name)
         if d is None:
             continue
         s, per = paired(d)
+        rows.append({"set": name, **s})
         per["workload"] = per.workload.map(_short)
         per = per.round(4)
         txt = (
@@ -141,8 +149,10 @@ def main() -> None:
             + "\n\nPer cell (seed means):\n\n"
             + _md(per)
         )
-        (TAB / f"{name.replace('_adaptive', '')}.md").write_text(txt + "\n", encoding="utf-8")
+        (TAB / OUT_NAMES[name]).write_text(txt + "\n", encoding="utf-8")
         print(name, s)
+    if rows:
+        pd.DataFrame(rows).round(6).to_csv("web/public/data/t10_adaptive.csv", index=False)
 
 
 if __name__ == "__main__":
