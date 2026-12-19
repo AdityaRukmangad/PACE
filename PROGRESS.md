@@ -6,7 +6,7 @@ Branch `research-polish`, started from `claude/phase0` @ `53d6503`. The owner ap
 | Task | Status | What changed | Commit | Evidence | Next / blockers |
 |---|---|---|---|---|---|
 | T01 Audit baseline | DONE | `docs/baseline_manifest.md`, this file. No code change. | 352e8ba | `docs/baseline_manifest.md`; logs in `data/baseline_logs/` (local) | 8 findings listed in the manifest feed T02–T08 |
-| T02 Clean repo structure | DONE | 13 tuning/diagnostic configs → `experiments/configs/sim/history/` (+ README); removed empty `infra/`, `correctness/`, `experiments/runner/` and the dead `make up/down`; Java formatted (spotless, formatting only); README layout; `docs/README.md` index; PROJECT_SPEC/TASKS marked historical in place | (this commit) | tests py 150 / java 7 pass; smoke output identical to baseline; `make lint` passes | CLAUDE.md not edited (note not approved) |
+| T02 Clean repo structure | DONE | 13 tuning/diagnostic configs → `experiments/configs/sim/history/` (+ README); removed empty `infra/`, `correctness/`, `experiments/runner/` and the dead `make up/down`; Java formatted (spotless, formatting only); README layout; `docs/README.md` index; PROJECT_SPEC/TASKS marked historical in place | 8fc9ee7 | tests py 150 / java 7 pass; smoke output identical to baseline; `make lint` passes | CLAUDE.md not edited (note not approved) |
 | T03 Simplify names/config | TODO | | | | |
 | T04 Data protocol | TODO | | | | Needs owner decision: scored slice length for new comparisons |
 | T05 Experiment registry | TODO | | | | |
