@@ -27,6 +27,7 @@ import dataclasses
 import hashlib
 import itertools
 import json
+import multiprocessing
 import os
 import platform
 import subprocess
@@ -193,7 +194,10 @@ def run(config: Path, workers: int | None = None, out_root: Path = RESULTS) -> p
     rows: list[dict] = []
     workers = workers or min(len(tasks), os.cpu_count() or 1)
     t0 = time.time()
-    with ProcessPoolExecutor(workers) as ex:
+    # forkserver, not fork: a forked worker inherits the parent's native-library objects
+    # (DuckDB, HiGHS) and can segfault when it garbage-collects them (seen in the test suite)
+    ctx = multiprocessing.get_context("forkserver")
+    with ProcessPoolExecutor(workers, mp_context=ctx) as ex:
         futs = {ex.submit(_task, t): t for t in tasks}
         for i, f in enumerate(as_completed(futs), 1):
             try:

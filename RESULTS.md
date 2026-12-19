@@ -212,6 +212,18 @@ Reading:
 - After a hot-set change PACE-2 is back under T within 2 windows (20 s) at P = 8 and 32; PACE and CheckCo* take 5–6 windows at P = 8 and 18–19 at P = 32. Shuffle never exceeds T; Hash never recovers.
 - pace_adaptive (exploratory): attainment equal or lower than PACE-2, partials slightly lower on W4 and W1, unchanged on W2/W3, as in T10.
 
+## 2d. Exact small-scale reference (T12, SYNTHETIC instances)
+
+Static planning instances with exact loads (P 2–4, 3–8 hot keys, Zipf s 0.8–1.6, utilisation 0.6–0.9; 1,620 instances, every optimum proven by MILP in under 0.03 s). Objective: fewest extra pieces with every worker under the cap. Gap = (planner − optimum) / optimum where the optimum is above 0. A planning-quality check only: no forecast error, stickiness or churn. Table: `analysis/tables/t12_exact.md`.
+
+| Planner | Instances | Plans over cap | Equal to optimum | Mean excess pieces | Gap median / p90 | Excess vs optimum under own piece rule |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| PACE | 1620 | 0 | 83 | 3.33 | 3.00 / 9.00 | 0.00 |
+| PACE-2 | 1620 | 0 | 83 | 3.33 | 3.00 / 9.00 | 0.00 |
+| PACE-lazy | 1620 | 186 | 1427 | 0.01 | 0.00 / 0.00 | – |
+
+Reading: PACE and PACE-2 (same planner on static input; PACE-2's other parts act at run time) use about four times the minimum number of extra pieces (median gap 3.0). All of that comes from the piece-size rule, which cuts hot keys into pieces no larger than the headroom cap − total/P to absorb forecast error: given that rule, their placement is optimal in every instance. PACE-lazy (⌈load/cap⌉ pieces) is almost always optimal when it stays within the cap, but leaves a worker over the cap in 186 of 1,620 instances. Whether the extra pieces pay off under forecast error is what the simulations in §1–2c measure.
+
 ## 3. Measured in Flink: routing only (MEASURED_FLINK)
 
 E0-lite: the same synthetic W4 trace routed by the simulator and by a Flink 1.20 MiniCluster; per-subtask record counts per window compared. This checks routing, not timing. Exactness of two-stage aggregation is checked by the MiniCluster tests (`docs/correctness.md`).

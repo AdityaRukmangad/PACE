@@ -1,0 +1,4 @@
+planner,instances,optimum_proven,heuristic_over_cap,scored,equal_to_optimum,mean_excess_pieces,max_excess_pieces,gap_median,gap_p90,below_optimum,excess_vs_own_rule_optimum
+pace,1620,1620,0,1620,83,3.329,17,3.0,9.0,0,0.0
+pace2,1620,1620,0,1620,83,3.329,17,3.0,9.0,0,0.0
+pace_lazy,1620,1620,186,1434,1427,0.005,1,0.0,0.0,0,

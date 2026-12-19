@@ -238,3 +238,9 @@ Each row: ID, question, answer, date, who decided. Defaults in TASKS.md apply un
 - Post-drift recovery (W4 s = 1.2): PACE-2 above T for 2 windows; PACE and CheckCo* 5–6 (P 8)
   and 18–19 (P 32).
 - No new measured Flink runs in T11: the measured results remain T09's (RESULTS.md §3b).
+
+## 2026-12-19 — T12 exact small-scale reference (owner: "do the remaining tasks, skip T13 and T14, keep them light")
+- Design: `sim/exact.py` MILP (scipy/HiGHS, 10 s limit; time-outs would be labelled, none occurred) and brute force for tiny cases (they agree on 25 random instances, tested). Objective: fewest extra pieces, every worker ≤ cap, each holder gets load/s. Cold load spread evenly over workers (simplest neutral choice; hashing sampled cold keys was not needed for a planning sanity check).
+- Result (1,620 synthetic static instances, all optima proven): PACE/PACE-2 planners use ~4× the minimum extra pieces (median gap 3.0); with the optimum constrained to PACE's own piece counts the excess is 0 in every instance, so all of it is the piece-size (headroom) rule, not placement. PACE-lazy is optimal in 1,427 of 1,434 within-cap plans but exceeds the cap in 186 of 1,620 (repair limit, cf. P5). No method change.
+- T13 (baseline verification) and T14 (drift/ablations) skipped at the owner's request.
+- Runner fix found by the T12 tests: a forked pool worker could segfault while garbage-collecting objects inherited from DuckDB/HiGHS in the parent (only when both had been used in the same process, e.g. the test suite). `experiments/sim/run.py` now starts workers with `forkserver`. Smoke sweep: all simulation outputs identical to the fork version (only `wall_s` differs). No result needed rerunning: production runs never load HiGHS.

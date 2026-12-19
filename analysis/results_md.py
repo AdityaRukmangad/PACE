@@ -281,6 +281,43 @@ def new_tier(lines: list[str]) -> None:
     ]
 
 
+def exact_ref(lines: list[str]) -> None:
+    f = DATA / "t12_exact.csv"
+    if not f.exists():
+        return
+    d = pd.read_csv(f)
+    tab = pd.DataFrame({
+        "Planner": d.planner.map(label), "Instances": d.instances,
+        "Plans over cap": d.heuristic_over_cap, "Equal to optimum": d.equal_to_optimum,
+        "Mean excess pieces": d.mean_excess_pieces.map(lambda v: _f(v, 2)),
+        "Gap median / p90": d.gap_median.map(lambda v: _f(v, 2)) + " / "
+        + d.gap_p90.map(lambda v: _f(v, 2)),
+        "Excess vs optimum under own piece rule": d.excess_vs_own_rule_optimum.map(
+            lambda v: "–" if pd.isna(v) else _f(v, 2)),
+    })  # fmt: skip
+    lines += [
+        "## 2d. Exact small-scale reference (T12, SYNTHETIC instances)",
+        "",
+        "Static planning instances with exact loads (P 2–4, 3–8 hot keys, Zipf s 0.8–1.6, "
+        "utilisation 0.6–0.9; 1,620 instances, every optimum proven by MILP in under 0.03 s). "
+        "Objective: fewest extra pieces with every worker under the cap. Gap = (planner − "
+        "optimum) / optimum where the optimum is above 0. A planning-quality check only: no "
+        "forecast error, stickiness or churn. Table: `analysis/tables/t12_exact.md`.",
+        "",
+        _table(tab, "lrrrrrr"),
+        "",
+        "Reading: PACE and PACE-2 (same planner on static input; PACE-2's other parts act at run "
+        "time) use about four times the minimum number of extra pieces (median gap 3.0). All of "
+        "that comes from the piece-size rule, which cuts hot keys into pieces no larger than the "
+        "headroom cap − total/P to absorb forecast error: given that rule, their placement is "
+        "optimal in every instance. PACE-lazy (⌈load/cap⌉ pieces) is almost always optimal "
+        "when it stays within the cap, but leaves a worker over the cap in 186 of 1,620 "
+        "instances. Whether the extra pieces pay off under forecast error is what the "
+        "simulations in §1–2c measure.",
+        "",
+    ]
+
+
 def measured(lines: list[str]) -> None:
     f = pd.read_csv(DATA / "fidelity.csv")
     lines += [
@@ -440,6 +477,7 @@ def render() -> str:
     ablation(lines)
     adaptive(lines)
     new_tier(lines)
+    exact_ref(lines)
     measured(lines)
     measured_timing(lines)
     gates(lines)
