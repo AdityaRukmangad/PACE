@@ -244,6 +244,7 @@ def test_pace_holder_rotation_splits_evenly_when_holder_choice_is_off():
         assert set(r.worker[m].tolist()) == {1, 5}
         assert abs(per[1] - per[5]) <= 0.05 * c.max()
 
+
 def test_pace_drain_moves_load_off_a_backlogged_worker():
     ec = zipf_epochs(1.1, epochs=4, per_epoch=4000)
     loads = []

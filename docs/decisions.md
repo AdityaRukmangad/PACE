@@ -93,3 +93,10 @@ Each row: ID, question, answer, date, who decided. Defaults in TASKS.md apply un
 - Correction found while setting up the ablation: with E on, the router takes the per-record path for every epoch, so C (least-loaded holder) applies at every rate. `per_record` and `n_min` have no effect in the frozen PACE-2. The paper text is corrected; the frozen behaviour is unchanged.
 - Added `holder_choice` (default True = frozen behaviour). False rotates a split key's records over its holders, which removes C while E stays on.
 - Ablation configs `abl2_w4/w3/w2` on the fresh data: PACE-2 with one of C, D, E, P, M removed, plus β 0.8. PACE is included for reference. Fixed before running; no variant is adopted.
+- Result (fresh data; analysis/tables/abl2.md):
+  - P matters most on W4 (−0.048 attainment; 9/20 cells meet 0.9); it has no effect on W2.
+  - E matters on both W4 and W2 (−0.03 / −0.05). C matters on both (−0.03 / −0.02).
+  - D has no measurable effect (W4 p = 1; W2 −0.005, not significant after Holm).
+  - Removing M or using β 0.8 raises attainment slightly but costs 25-95 % more partials.
+  - The rerun PACE-2 reproduces the fresh-data rows exactly.
+  - The frozen design is not changed.

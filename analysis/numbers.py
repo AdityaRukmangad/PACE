@@ -49,6 +49,18 @@ def pct(x: float, nd=1) -> str:
     return f"{100 * x:.{nd}f}\\,\\%"
 
 
+def pfmt(p: float) -> str:
+    """p-value for math mode: 0.03, or 5\\times10^{-7} below 0.001."""
+    if p >= 0.001:
+        return f"{p:.1g}"
+    mant, exp = f"{p:.0e}".split("e")
+    return f"{mant}\\times10^{{{int(exp)}}}"
+
+
+def fmt_fan(v: float) -> str:
+    return f"{v:,.0f}".replace(",", "\\,") if v >= 100 else f"{v:.3g}"
+
+
 def ratio(r: float) -> str:
     """PACE/baseline fan-out: '17\\times' above 1, a percentage below."""
     if r >= 1:
@@ -189,7 +201,7 @@ def fresh(m: Macros):
         m.add(f"Fresh{c}Met", str(int(r.met)))
         m.add(f"Fresh{c}AttMean", f"{r.att_mean:.2f}", r.att_mean)
         m.add(f"Fresh{c}AttMin", f"{r.att_min:.2f}", r.att_min)
-        m.add(f"Fresh{c}Fan", f"{r.fan_mean:.3g}", r.fan_mean)
+        m.add(f"Fresh{c}Fan", fmt_fan(r.fan_mean), r.fan_mean)
     fam = int(t.wins.reindex(["pace", "pace_lazy", "pace2"], fill_value=0).sum())
     m.add("FreshFamilyWins", str(fam))
     others = t.drop(index="pace2", errors="ignore").wins
@@ -221,7 +233,7 @@ def fresh(m: Macros):
             d = (piv.pace2 - piv[b]).dropna()
             pv = wilcoxon(d).pvalue if (d != 0).any() else 1.0
             m.add(f"FreshVs{camel(b)}AttDiff", f"{d.median():+.2f}", d.median())
-            m.add(f"FreshVs{camel(b)}P", f"{pv:.1g}", pv)
+            m.add(f"FreshVs{camel(b)}P", pfmt(pv), pv)
             m.add(f"FreshVs{camel(b)}Better", str(int((d > 0).sum())))
             fr_ = (fan.pace2 / fan[b].replace(0, np.nan)).dropna()
             m.add(f"FreshVs{camel(b)}FanRatio", ratio(float(fr_.median())), float(fr_.median()))

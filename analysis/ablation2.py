@@ -28,6 +28,7 @@ LABEL = {"pace2": "PACE-2 (frozen)", "pace2_noc": "− C holder choice",
          "pace2_b08": "setpoint β = 0.8", "pace": "PACE (original)"}  # fmt: skip
 TAG = {"pace2_noc": "NoC", "pace2_nod": "NoD", "pace2_noe": "NoE", "pace2_nop": "NoP",
        "pace2_nom": "NoM", "pace2_b08": "Beta", "pace": "Orig", "pace2": "Full"}  # fmt: skip
+TEX = {k: v.replace("−", "$-$").replace("β", "$\\beta$") for k, v in LABEL.items()}
 DTAG = {"W4 (synthetic)": "Wfour", "W2 wiki": "Wtwo", "W3 likes": "Wthree"}
 
 
@@ -63,7 +64,7 @@ def summarise(d: pd.DataFrame) -> pd.DataFrame:
 
 
 def write_table(s: pd.DataFrame):
-    t = s.assign(policy=s.policy.map(LABEL))
+    t = s.assign(pol=s.policy, policy=s.policy.map(LABEL))
     cols = ["data", "policy", "att_mean", "att_min", "met", "cells", "fan_mean", "d_att",
             "p_att", "d_fan", "p_fan"]  # fmt: skip
     TAB_MD.mkdir(parents=True, exist_ok=True)
@@ -76,7 +77,7 @@ def write_table(s: pd.DataFrame):
         lines += ["\\midrule", f"\\multicolumn{{5}}{{@{{}}l}}{{\\emph{{{data}}}}} \\\\"]
         for r in g.itertuples():
             sig = "" if np.isnan(getattr(r, "p_att", np.nan)) or r.p_att >= 0.05 else "$^\\dagger$"
-            lines.append(f"{r.policy} & {r.att_mean:.3f}{sig} & {r.att_min:.2f} & "
+            lines.append(f"{TEX[r.pol]} & {r.att_mean:.3f}{sig} & {r.att_min:.2f} & "
                          f"{r.met}/{r.cells} & {r.fan_mean:.1f} \\\\")  # fmt: skip
     lines += ["\\bottomrule", "\\end{tabular}"]
     TAB_TEX.mkdir(parents=True, exist_ok=True)
@@ -89,25 +90,27 @@ def figure(s: pd.DataFrame):
     fig, axs = plt.subplots(1, 2, figsize=(FULL_W * 0.8, 0.28 * len(pols) + 0.7), sharey=True)
     y = np.arange(len(pols))[::-1]
     marks = ["o", "s", "^"]
-    for i, (data, g) in enumerate(s.groupby("data", sort=False)):
-        g = g.set_index("policy").reindex(pols)
+    for i, data in enumerate(d for d in EXPS.values() if d in set(s.data)):
+        g = s[s.data == data].set_index("policy").reindex(pols)
         off = (i - 1) * 0.22
         axs[0].hlines(y + off, g.att_min, g.att_mean, color=SLOTS[i], lw=0.8)
         axs[0].scatter(g.att_mean, y + off, color=SLOTS[i], marker=marks[i], s=14, label=data,
                        zorder=3)  # fmt: skip
         axs[1].scatter(g.fan_mean, y + off, color=SLOTS[i], marker=marks[i], s=14, zorder=3)
     axs[0].axvline(0.9, color=TEXT2, lw=0.6, ls=":")
-    axs[0].set_xlabel("SLO attainment (marker: mean over cells; line to worst cell)")
-    axs[1].set_xlabel("extra partials / window (mean over cells)")
+    axs[0].set_xlabel("SLO attainment (mean; line to worst cell)")
+    axs[1].set_xlabel("extra partials / window (mean)")
     axs[1].set_xscale("symlog", linthresh=1)
+    axs[1].set_xlim(0, 200)
     axs[0].set_yticks(y, labels=[LABEL[p] for p in pols])
-    axs[0].legend(loc="lower left", fontsize=6)
-    fig.suptitle("PACE-2 ablation on fresh data (one component removed at a time)", x=0.01,
-                 ha="left", y=1.02, fontsize=7.5)  # fmt: skip
+    fig.legend(*axs[0].get_legend_handles_labels(), loc="lower center", ncol=3,
+               bbox_to_anchor=(0.5, 1.0), fontsize=6.5)  # fmt: skip
     _save(fig, "abl2_pace2_fresh_w4synthetic_w2_w3")
 
 
 def macros(m, s: pd.DataFrame):
+    from analysis.numbers import pfmt
+
     for r in s.itertuples():
         t = f"Abltwo{DTAG[r.data]}{TAG[r.policy]}"
         m.add(f"{t}Att", f"{r.att_mean:.2f}", r.att_mean)
@@ -116,7 +119,7 @@ def macros(m, s: pd.DataFrame):
         m.add(f"{t}Met", f"{r.met}/{r.cells}")
         if r.policy != "pace2" and not np.isnan(getattr(r, "d_att", np.nan)):
             m.add(f"{t}Datt", f"{r.d_att:+.3f}", r.d_att)
-            m.add(f"{t}Patt", f"{r.p_att:.1g}", r.p_att)
+            m.add(f"{t}Patt", pfmt(r.p_att), r.p_att)
             m.add(f"{t}Dfan", f"{r.d_fan:+.3g}", r.d_fan)
 
 

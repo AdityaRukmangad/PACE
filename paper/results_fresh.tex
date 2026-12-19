@@ -44,3 +44,30 @@ Mean attainment across all cells is \FreshPaceTwoAttMean{} for PACE-2. Among the
 \includegraphics[width=\textwidth]{figures/fresh_pareto_w4synthetic_w1_w2_w3.pdf}
 \caption{Fresh-data evaluation (W4 synthetic, W1, W2, W3). Each policy is placed at its mean extra partials and mean SLO attainment over the dataset's cells; the vertical line runs down to its worst cell. Dotted line: the 0.9 target. Up and to the left is better. On W3, PACE-2's marker covers CheckCo*'s; the two differ by at most a few hundredths of attainment and of a partial per window.}\label{fig:fresh}
 \end{figure*}
+
+\textbf{Which changes matter (ablation).} We removed one PACE-2 component at a time, and separately reset the setpoint to $\beta=0.8$, on the same fresh W4, W2 and W3 data (Table~\ref{tab:abl2}, Fig.~\ref{fig:abl2}). This is analysis only: it was fixed before running, and no variant is adopted from it. Differences are paired over (cell, seed) runs. The $p$-values are Wilcoxon signed-rank tests without correction; under Holm correction over the six variants, every conclusion below holds except the small W2 drain effect.
+\begin{itemize}
+\item \textbf{P, LPT placement,} matters most on W4. Without it, attainment falls by \AbltwoWfourNoPDatt{} ($p=\AbltwoWfourNoPPatt$), and only \AbltwoWfourNoPMet{} cells meet the target. On W2 it has no effect (\AbltwoWtwoNoPDatt{}, $p=\AbltwoWtwoNoPPatt$).
+\item \textbf{E, escalation,} matters on both: \AbltwoWfourNoEDatt{} on W4 and \AbltwoWtwoNoEDatt{} on W2 (both $p\le\AbltwoWtwoNoEPatt$). On W4, removing E also adds \AbltwoWfourNoEDfan{} partials per window, because the plan then splits more.
+\item \textbf{C, holder choice,} costs \AbltwoWfourNoCDatt{} on W4 and \AbltwoWtwoNoCDatt{} on W2 when removed.
+\item \textbf{D, drain-aware planning,} has no measurable effect on W4 (\AbltwoWfourNoDDatt{}, $p=\AbltwoWfourNoDPatt$), and only \AbltwoWtwoNoDDatt{} on W2. The post-drift backlog that motivated D is removed by E and P instead. D is kept only because PACE-2 was frozen with it.
+\item \textbf{M, the pooled margin, and $\beta$} move PACE-2 along the attainment--fan-out frontier.
+  \begin{itemize}
+  \item Without M, attainment rises slightly (\AbltwoWfourNoMDatt{} on W4, \AbltwoWtwoNoMDatt{} on W2) at \AbltwoWfourNoMDfan{} and \AbltwoWtwoNoMDfan{} more partials.
+  \item $\beta=0.8$ gains \AbltwoWfourBetaDatt{} on W4 at \AbltwoWfourBetaDfan{} more partials.
+  \item Under the paper's objective (fewest partials at 0.9), both removals are worse.
+  \end{itemize}
+\item \textbf{W3 control:} no variant differs from PACE-2 by more than about 0.01, because little is split.
+\end{itemize}
+
+\begin{table}[t]
+\caption{PACE-2 ablation on fresh data: one component removed at a time. Attainment is the mean and worst over cells. Met: cells with attainment $\ge0.9$. Partials: mean extra partials per window. $^\dagger$: attainment differs from PACE-2, paired Wilcoxon $p<0.05$ over (cell, seed) runs, uncorrected.}\label{tab:abl2}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\input{tables/abl2_paper}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/abl2_pace2_fresh_w4synthetic_w2_w3.pdf}
+\caption{PACE-2 ablation on fresh data (W4 synthetic, W2, W3). Marker: mean over cells; line: down to the worst cell. Dotted line: the 0.9 target.}\label{fig:abl2}
+\end{figure}
