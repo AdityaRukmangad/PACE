@@ -73,3 +73,27 @@ Frozen values: `sim/policies.py` `PRESETS["pace2"]`; configs refer to it as `{id
 | `pol_*`, `ev_*`, `cfg_*` | — | Policy and evaluation settings of the run |
 
 Every latency and SLO number in the results comes from the trace-driven simulator, not from a measured cluster.
+
+## Registry columns (`experiments/registry/runs.csv.gz`, `make registry`)
+| Column | Unit | Meaning |
+|---|---|---|
+| `experiment`, `config`, `config_digest` | — | Result set, its config file and a sha256 (16 hex) of the config as run |
+| `tier` | — | `historical` (before 2026-12-19), `new` (2 h scored), `extended` (24 h+); set by `tier:` in a config, default historical |
+| `status`, `error` | — | `ok`, `failed` (raised; error text kept) or `incomplete` (asked for, no result). Only `ok` rows have metrics; the others are never zeros |
+| `metric_origin` | — | `SIMULATED` (trace-driven queue simulator) or `MEASURED_FLINK` (timed in Flink, T09). Never pooled |
+| `git_sha`, `git_dirty` | — | Commit of the code that produced the run; uncommitted changes in sim/ or experiments/ at the time |
+| `input`, `input_sha256`, `trace` | — | Epoch file, its sha256 from the data manifest, and the cut/re-binned trace name; W4 is generated from the config |
+| `workload`, `key_variant`, `cost_model` | — | W1–W4, grouping key, per-key cost model |
+| `epoch_s`, `warmup_windows`, `scored_windows` | s, windows | Window length; windows before scoring; windows scored (non-empty) |
+| `slice_duration_s`, `scored_duration_s` | s | (warm-up + scored) and scored windows × window length |
+| `load`, `capacity_ref` | fraction, — | Load the workers are sized for, and for which window (`mean` or `p95`) |
+| `slo_factor`, `slo_target_s` | ×, s | T = factor × uncontended p99 |
+| `p99_s`, `p99_over_slo` | s, ratio | Pooled p99 over scored windows, and over T |
+| `throughput_rel_modelled` | ratio | Median of 1 / λ_cost: throughput relative to perfect balance, **modelled, not measured** |
+| `output` | path | Per-window results of the run |
+
+## Metric definitions (fixed for all evaluations)
+- **SLO attainment:** the fraction of scored windows whose p99 of per-record response time (queueing wait + service on the record's worker, in seconds, from the simulator) is ≤ T. Empty windows are not scored.
+- **Extra partials:** partial results per window beyond one per key, i.e. Σ_k (number of workers that received key k − 1), counted from the routed traffic. A proxy for merge, state and network cost; **no CPU, memory or network bytes are measured**.
+- **Load imbalance λ:** max ÷ mean worker load in a window, by records (`lambda_count`) or by busy time (`lambda_cost`).
+- **Winner of a cell:** analysis/scoring.py: attainment ≥ 0.90 qualifies; fewest extra partials among qualifiers, else highest attainment; local_global (B2) excluded as an upper bound; ties go to higher attainment, then are shared (historical tables: alphabetical, disclosed in analysis/tables/fresh_ties.md).

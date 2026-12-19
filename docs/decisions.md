@@ -116,3 +116,18 @@ Each row: ID, question, answer, date, who decided. Defaults in TASKS.md apply un
   than the tuning data). The fresh W3 trace is 5.65 h long and newer: 2026-12-18
   12:29:50Z–18:09:00Z, starting where the 24 h W3 recording ends. It was still never used for
   tuning, so the fresh-data results stand; only the description was wrong.
+
+## 2026-12-19 — Tie rule and experiment registry (T05)
+- Tie rule declared before any new-tier run (Goat's choice): among policies tied on the
+  deciding metric (within 1e-9), the higher attainment wins; if still tied, the cell is a
+  shared win, counted separately. Code: analysis/scoring.py.
+- Disclosure: the historical fresh-data scoring broke ties alphabetically, without a
+  declared rule. 5 of the 35 cells were ties and all went to CheckCo* by name order. The
+  historical tally (PACE-2 16, CheckCo* 13, PACE-lazy 4, D-Choices* 2) is kept as produced.
+  Under the declared rule the same data gives PACE-2 17, CheckCo* 10, PACE-lazy 6,
+  D-Choices* 2 (analysis/tables/fresh_ties.md). This is a re-scoring after the fact and is
+  not used as a headline claim.
+- `make registry` collects every simulator run (4,379 historical runs in 34 sets, all ok; `make smoke` output not listed)
+  with provenance into experiments/registry/ (aggregates only, committed). Failed or
+  interrupted runs are kept as such, never as zeros. The runner no longer stops on one
+  failing run; it records it and exits 1.

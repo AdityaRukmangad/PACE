@@ -193,7 +193,9 @@ def fresh(m: Macros):
     mm = mm[mm.set_index(["exp", "cell", "P"]).index.isin(keep)]
     t = fr.tally(w, mm)
     fr.write_tables(w, t, len(w))
+    fr.write_ties(mm, w)
     m.add("FreshCells", str(len(w)))
+    m.add("FreshTiedCells", str(int((w.tied.str.len() > 0).sum())))
     for pol, r in t.iterrows():
         c = camel(pol)
         m.add(f"Fresh{c}Wins", str(int(r.wins)))

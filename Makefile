@@ -7,7 +7,7 @@ POLICY ?= B1
 WL ?= W4
 EXP ?= e1
 
-.PHONY: help build build-java build-py test test-java test-py lint fmt smoke exp exp-all fidelity figs paper ci clean w4 manifests
+.PHONY: help build build-java build-py test test-java test-py lint fmt smoke exp exp-all fidelity figs paper ci clean w4 manifests registry
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -39,6 +39,9 @@ w4:  ## Generate the default synthetic Zipf trace (W4)
 
 manifests:  ## Data manifests for every epoch file (experiments/manifests/, docs/data_protocol.md)
 	$(UV) run python -m ingest.manifest
+
+registry:  ## One row per run with provenance (experiments/registry/; docs/glossary.md)
+	$(UV) run python -m experiments.registry
 
 smoke:  ## Quick end-to-end simulator run (synthetic, ~10 s)
 	$(UV) run python -m experiments.sim.run experiments/configs/sim/smoke.yaml

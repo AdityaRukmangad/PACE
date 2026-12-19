@@ -10,11 +10,14 @@ Config keys:
   P: list;  seeds: list (W4: generator seed and evaluator seed; file: evaluator seed only)
   eval: {<EvalConfig fields>; lists expand; eval_from_s replaces eval_from}
   pace_defaults: kwargs every PACE-family policy receives (e.g. cost_noise)
+  tier: historical (default) | new | extended   (docs/data_protocol.md)
 
 Every run differs from its comparators only in the routing policy (rule 1): same epochs, P,
 sources, service model, SLO, seed. Output under experiments/results/<name>/:
   summary.parquet (one row per run), epochs/<run>.parquet, meta.json (config, git SHA, versions,
-  hardware).
+  hardware), rows/<task>.json (finished tasks; a rerun resumes from them).
+A run that raises is kept with status "failed" and its error, never scored as zero; the
+command exits 1. Every run's provenance is collected by experiments/registry.py.
 """
 
 from __future__ import annotations
@@ -101,27 +104,43 @@ def _task(args) -> list[dict]:
     wl, seed, p, ev, pols, out_dir = args
     done = out_dir / "rows" / f"{_task_key(wl, seed, p, ev, pols)}.json"
     if done.exists():  # resume: this task finished in an earlier, interrupted run
-        return json.loads(done.read_text(encoding="utf-8"))
-    ec, cost, desc = _load_workload(wl, seed)
+        rows = json.loads(done.read_text(encoding="utf-8"))
+        return [{**r, "status": r.get("status", "ok")} for r in rows]  # written only if all ok
     ev = dict(ev)
     if "eval_from_s" in ev:
         ev["eval_from"] = int(ev.pop("eval_from_s") // wl.get("epoch_s", 10))
+    ev_tag = hashlib.sha1(json.dumps(ev, sort_keys=True).encode()).hexdigest()[:6]
+    try:
+        ec, cost, desc = _load_workload(wl, seed)
+    except Exception as e:  # noqa: BLE001 - recorded as a failed run, never as a zero score
+        name = Path(wl.get("path", "w4")).stem
+        return [_failed(f"{name}__P{p}__{s['id']}__s{seed}__{ev_tag}", s, seed, p, e) for s in pols]
     ecfg = EvalConfig(**{**ev, "seed": seed, "epoch_s": wl.get("epoch_s", ev.get("epoch_s", 10))})
     rows = []
     for spec in pols:
         t0 = time.time()
-        df, s = evaluate(ec, spec["policy"], p, cost, ecfg, **spec["kw"])
-        ev_tag = hashlib.sha1(json.dumps(ev, sort_keys=True).encode()).hexdigest()[:6]
         run_id = f"{ec.name}__P{p}__{spec['id']}__s{seed}__{ev_tag}"
+        try:
+            df, s = evaluate(ec, spec["policy"], p, cost, ecfg, **spec["kw"])
+        except Exception as e:  # noqa: BLE001
+            rows.append(_failed(run_id, spec, seed, p, e, workload=ec.name))
+            continue
         df.to_parquet(out_dir / "epochs" / f"{run_id}.parquet")
         rows.append({"run": run_id, "workload": ec.name, "synthetic": ec.synthetic, "P": p,
                      "policy": spec["id"], "seed": seed, **desc,
                      **{f"ev_{k}": v for k, v in dataclasses.asdict(ecfg).items()},
                      **{k: v for k, v in s.items() if k != "policy"},
-                     "policy_impl": s["policy"], "wall_s": time.time() - t0})  # fmt: skip
-    done.parent.mkdir(parents=True, exist_ok=True)
-    done.write_text(json.dumps(rows, default=_plain), encoding="utf-8")
+                     "policy_impl": s["policy"], "wall_s": time.time() - t0,
+                     "status": "ok"})  # fmt: skip
+    if all(r["status"] == "ok" for r in rows):  # a failed task is retried on the next run
+        done.parent.mkdir(parents=True, exist_ok=True)
+        done.write_text(json.dumps(rows, default=_plain), encoding="utf-8")
     return rows
+
+
+def _failed(run_id: str, spec: dict, seed: int, p: int, err: BaseException, **extra) -> dict:
+    return {"run": run_id, "P": p, "policy": spec["id"], "seed": seed, **extra,
+            "status": "failed", "error": f"{type(err).__name__}: {err}"}  # fmt: skip
 
 
 def _meta(cfg: dict) -> dict:
@@ -145,11 +164,8 @@ def _meta(cfg: dict) -> dict:
     }
 
 
-def run(config: Path, workers: int | None = None, out_root: Path = RESULTS) -> pd.DataFrame:
-    cfg = yaml.safe_load(config.read_text(encoding="utf-8"))
-    out = out_root / cfg["name"]
-    (out / "epochs").mkdir(parents=True, exist_ok=True)
-    meta = _meta(cfg)
+def plan_tasks(cfg: dict, out: Path) -> list[tuple]:
+    """Every (workload, seed, P, eval settings, [policy]) task a config asks for."""
     pols = _policies(cfg)
     wls = [
         wl_i
@@ -158,7 +174,7 @@ def run(config: Path, workers: int | None = None, out_root: Path = RESULTS) -> p
             [{**wl, "zipf": z} for z in _expand(wl["zipf"])] if wl["kind"] == "w4" else [wl]
         )
     ]
-    tasks = [
+    return [
         (wl_i, seed, p, ev, [spec], out)
         for wl_i in wls
         for seed in cfg.get("seeds", [1])
@@ -166,32 +182,52 @@ def run(config: Path, workers: int | None = None, out_root: Path = RESULTS) -> p
         for ev in _expand(cfg.get("eval", {}))
         for spec in pols
     ]  # fmt: skip
+
+
+def run(config: Path, workers: int | None = None, out_root: Path = RESULTS) -> pd.DataFrame:
+    cfg = yaml.safe_load(config.read_text(encoding="utf-8"))
+    out = out_root / cfg["name"]
+    (out / "epochs").mkdir(parents=True, exist_ok=True)
+    meta = _meta(cfg)
+    tasks = plan_tasks(cfg, out)
     rows: list[dict] = []
     workers = workers or min(len(tasks), os.cpu_count() or 1)
     t0 = time.time()
     with ProcessPoolExecutor(workers) as ex:
-        futs = [ex.submit(_task, t) for t in tasks]
+        futs = {ex.submit(_task, t): t for t in tasks}
         for i, f in enumerate(as_completed(futs), 1):
-            rows += f.result()
+            try:
+                rows += f.result()
+            except Exception as e:  # noqa: BLE001 - e.g. a worker process died
+                _, seed, p, _, pols, _ = futs[f]
+                key = _task_key(*futs[f][:5])
+                rows += [_failed(f"task_{key}", s, seed, p, e) for s in pols]
             print(f"[{cfg['name']}] {i}/{len(tasks)} tasks, {time.time() - t0:.0f}s", flush=True)
-    table = pd.DataFrame(rows).sort_values(["workload", "P", "seed", "policy"])
+    table = pd.DataFrame(rows)
+    table = table.sort_values([c for c in ["workload", "P", "seed", "policy"] if c in table])
     table.to_parquet(out / "summary.parquet")
     meta["finished"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
     (out / "meta.json").write_text(json.dumps(meta, indent=1, default=str), encoding="utf-8")
     return table
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("config", type=Path)
     ap.add_argument("--workers", type=int)
     ap.add_argument("--out", type=Path, default=RESULTS)
     a = ap.parse_args(argv)
     t = run(a.config, a.workers, a.out)
+    failed = t[t["status"] == "failed"]
+    if len(failed):  # visible, and the rows are kept in summary.parquet
+        print(failed[["run", "error"]].to_string(index=False), file=sys.stderr)
+        print(f"{len(failed)} of {len(t)} runs failed", file=sys.stderr)
+    t = t[t["status"] == "ok"]
     cols = ["workload", "P", "policy", "lambda_count_median", "fanout_mean", "slo_attainment"]
     cols = [c for c in cols if c in t]
     print(t.groupby(["workload", "P", "policy"])[cols[3:]].mean().round(3).to_string())
+    return 1 if len(failed) else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

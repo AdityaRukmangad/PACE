@@ -1,10 +1,10 @@
 """Fresh-data evaluation of the frozen PACE-2: per-cell winners under the pre-registered rule.
 
-Rule (docs/decisions.md, fixed before any fresh run): per (workload, P) cell, averaged over
-seeds, the winner is the policy with the fewest extra partials among those with attainment
->= 0.9; local-global (B2, an upper bound) is excluded; if no policy reaches 0.9 the cell goes
-to the highest attainment. Also reported: Pareto-optimal counts (attainment up, partials down)
-and mean attainment. Reads the per-task row files, so it also works on a partial run.
+Rule and tie policy: analysis/scoring.py. These are historical results, scored with the
+tie handling they were produced with ("alphabetical"); the cells that were ties are listed
+in fresh_ties.md together with the outcome under the declared rule for new evaluations.
+Also reported: Pareto-optimal counts (attainment up, partials down) and mean attainment.
+Reads the per-task row files, so it also works on a partial run.
 """
 
 from __future__ import annotations
@@ -16,13 +16,14 @@ import re
 import matplotlib.pyplot as plt
 import pandas as pd
 
+from analysis import scoring
 from analysis.figures import RES, TAB_MD, TAB_TEX
+from analysis.scoring import EXCLUDED, TARGET
 from analysis.style import FULL_W, TEXT2, setup, style
 
 FRESH = {"fresh_w2": "W2 wiki", "fresh_w3": "W3 likes", "fresh_w4_grid": "W4 (synthetic)",
          "fresh_w1": "W1 taxi"}  # fmt: skip
-TARGET = 0.9
-EXCLUDED = {"local_global"}
+HISTORICAL_TIE = "alphabetical"  # how these results were scored when produced
 
 
 def _label(exp: str, wl: str, cost: str | None) -> str:
@@ -54,45 +55,51 @@ def load() -> pd.DataFrame | None:
     return d.groupby(["exp", "cell", "P", "policy"], as_index=False)[["att", "fan"]].mean()
 
 
-def winners(m: pd.DataFrame) -> pd.DataFrame:
-    """One row per cell: winner, PACE-2 / best-baseline numbers, Pareto set."""
-    out = []
-    for (exp, cell, p), g in m.groupby(["exp", "cell", "P"]):
-        g = g.set_index("policy")
-        ok = g[g.att >= TARGET]
-        win = ok.fan.idxmin() if len(ok) else g.att.idxmax()
-        pareto = [
-            i
-            for i in g.index
-            if not any(
-                (g.att[j] >= g.att[i])
-                and (g.fan[j] <= g.fan[i])
-                and ((g.att[j] > g.att[i]) or (g.fan[j] < g.fan[i]))
-                for j in g.index
-            )
-        ]
-        out.append({"exp": exp, "cell": cell, "P": p, "winner": win, "met": len(ok) > 0,
-                    "n_pol": len(g), "pareto": pareto,
-                    "pace2_att": g.att.get("pace2"), "pace2_fan": g.fan.get("pace2"),
-                    "win_att": g.att[win], "win_fan": g.fan[win]})  # fmt: skip
-    w = pd.DataFrame(out)
+def winners(m: pd.DataFrame, tie: str = HISTORICAL_TIE) -> pd.DataFrame:
+    """One row per cell: winner, PACE-2 / winner numbers, Pareto set, tied policies."""
+    w = scoring.score_cells(m, ["exp", "cell", "P"], tie)
+    att = m.set_index(["exp", "cell", "P", "policy"]).att
+    fan = m.set_index(["exp", "cell", "P", "policy"]).fan
+    first = w.winners.str[0]
+    keys = list(zip(w.exp, w.cell, w.P, strict=True))
+    w["pace2_att"] = [att.get((*k, "pace2")) for k in keys]
+    w["pace2_fan"] = [fan.get((*k, "pace2")) for k in keys]
+    w["win_att"] = [att[(*k, p)] for k, p in zip(keys, first, strict=True)]
+    w["win_fan"] = [fan[(*k, p)] for k, p in zip(keys, first, strict=True)]
     full = w.groupby("exp").n_pol.transform("max")
     return w[w.n_pol == full].reset_index(drop=True)  # skip cells a partial run has not finished
 
 
 def tally(w: pd.DataFrame, m: pd.DataFrame) -> pd.DataFrame:
-    pols = sorted(m.policy.unique())
-    t = pd.DataFrame(
-        {
-            "wins": w.winner.value_counts().reindex(pols, fill_value=0),
-            "pareto": pd.Series({p: sum(p in s for s in w.pareto) for p in pols}),
-            "met": m[m.att >= TARGET].groupby("policy").size().reindex(pols, fill_value=0),
-            "att_mean": m.groupby("policy").att.mean(),
-            "att_min": m.groupby("policy").att.min(),
-            "fan_mean": m.groupby("policy").fan.mean(),
-        }
+    """Historical tally columns (no shared wins under the alphabetical rule)."""
+    return scoring.tally(w, m).drop(columns="shared_wins")
+
+
+def write_ties(m: pd.DataFrame, w_hist: pd.DataFrame):
+    """Cells that were ties, with the historical winner and the declared-rule outcome."""
+    w_new = winners(m, "attainment_then_shared").set_index(["exp", "cell", "P"])
+    ties = w_hist[w_hist.tied.str.len() > 0]
+    rows = [
+        {"exp": r.exp, "cell": r.cell, "P": r.P,
+         "tied (same extra partials, all meet 0.9)": ", ".join(style(p)[0] for p in r.tied),
+         "historical winner (alphabetical)": style(r.winner)[0],
+         "declared rule (attainment, then shared)":
+             " + ".join(style(p)[0] for p in w_new.loc[(r.exp, r.cell, r.P)].winners)}
+        for r in ties.itertuples()
+    ]  # fmt: skip
+    t_new = scoring.tally(w_new.reset_index(), m)[["wins", "shared_wins"]]
+    t_new.index = [style(p)[0] for p in t_new.index]
+    text = (
+        f"Fresh-data cells decided by a tie ({len(rows)} of {len(w_hist)}). The historical "
+        "tally (fresh_tally.md) broke ties alphabetically; the right column applies the tie "
+        "rule declared for new evaluations (analysis/scoring.py). Historical numbers are not "
+        "changed.\n\n"
+        + (pd.DataFrame(rows).to_markdown(index=False) if rows else "No tied cells.")
+        + "\n\nTally under the declared rule (sole wins, shared wins)\n\n"
+        + t_new.to_markdown()
+        + "\n"
     )
-    return t.sort_values(["wins", "pareto"], ascending=False)
+    (TAB_MD / "fresh_ties.md").write_text(text)
 
 
 def write_tables(w: pd.DataFrame, t: pd.DataFrame, n_cells: int):
@@ -168,6 +175,7 @@ def main():
     m = m[m.set_index(["exp", "cell", "P"]).index.isin(keep)]
     t = tally(w, m)
     write_tables(w, t, len(w))
+    write_ties(m, w)
     figure(m)
     print(w.groupby("exp").winner.value_counts().to_string())
     print(t.round(3).to_string())
