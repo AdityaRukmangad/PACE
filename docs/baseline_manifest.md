@@ -81,7 +81,7 @@ PACE-2 has a plurality, not a majority. Original PACE and PACE-lazy are referenc
 2. **W1 uses 60 s epochs**, all others 10 s. README and the deck speak of 10 s windows throughout. → T04.
 3. **Fresh W3 trace is 5.7 h**, starting where the 24 h W3 trace ends, while `docs/decisions.md` describes the fresh W2/W3 data as a 24 h replay of an older day (true for W2 only). → T04, T08.
 4. **E0-lite covers original PACE**, not PACE-2's holder choice and escalation (simulator only). The deck's “0.8 % mean per-worker difference” is the largest per-policy mean (PKG, P = 16: 0.76 %); for PACE it is ≤ 0.18 %. → T08.
-5. **Java formatting** fails `spotless:check` (finding 6 above in the table). → T02/T03.
+5. **Java formatting** fails `spotless:check` (see the `make lint` row above). → T02/T03.
 6. **Few Java tests** (7); no jqwik property test despite the spec. → T06.
 7. **W2 fresh trace** is a `since=` replay: 99.9 % of records arrive out of event-time order. Epoch files are built on event time, so the simulator is unaffected; a Flink replay would need sorting or watermarks. → T04/T09.
 8. **Stale commands:** `make up`/`make down` and parts of CLAUDE.md refer to Docker/Kafka infrastructure that was dropped. → T02.

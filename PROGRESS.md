@@ -5,7 +5,7 @@ Branch `research-polish`, started from `claude/phase0` @ `53d6503`. The owner ap
 
 | Task | Status | What changed | Commit | Evidence | Next / blockers |
 |---|---|---|---|---|---|
-| T01 Audit baseline | DONE | `docs/baseline_manifest.md`, this file. No code change. | (this commit) | `docs/baseline_manifest.md`; logs in `data/baseline_logs/` (local) | 8 findings listed in the manifest feed T02–T08 |
+| T01 Audit baseline | DONE | `docs/baseline_manifest.md`, this file. No code change. | 352e8ba | `docs/baseline_manifest.md`; logs in `data/baseline_logs/` (local) | 8 findings listed in the manifest feed T02–T08 |
 | T02 Clean repo structure | TODO | | | | Awaiting approval |
 | T03 Simplify names/config | TODO | | | | |
 | T04 Data protocol | TODO | | | | Needs owner decision: scored slice length for new comparisons |
