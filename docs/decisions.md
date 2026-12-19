@@ -100,3 +100,8 @@ Each row: ID, question, answer, date, who decided. Defaults in TASKS.md apply un
   - Removing M or using β 0.8 raises attainment slightly but costs 25-95 % more partials.
   - The rerun PACE-2 reproduces the fresh-data rows exactly.
   - The frozen design is not changed.
+
+## 2026-12-19 — Dashboard data committed (exception to CLAUDE.md rule 8)
+- Goat approved committing `web/public/data/` so the Next.js dashboard runs from a fresh clone.
+- Aggregates only: per-cell policy means and epoch summaries for three replays (~3.5 MB). No traces, raw results or identifiers.
+- Regenerate with `uv run python -m analysis.dashboard_export`. All other results stay out of git.
