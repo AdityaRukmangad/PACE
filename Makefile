@@ -7,7 +7,7 @@ POLICY ?= B1
 WL ?= W4
 EXP ?= e1
 
-.PHONY: help build build-java build-py test test-java test-py lint fmt smoke exp exp-all fidelity figs paper ci clean w4 manifests registry demo check
+.PHONY: help build build-java build-py test test-java test-py lint fmt smoke exp exp-all fidelity figs paper ci clean w4 manifests registry demo check env-check release
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -61,9 +61,17 @@ fidelity:  ## E0-lite: simulator vs Flink MiniCluster routing fidelity (P = 4, 8
 figs:  ## Regenerate all figures and tables from results
 	$(UV) run python -m analysis.figures
 	$(UV) run python -m analysis.numbers
+	$(UV) run python -m analysis.t11
+	$(UV) run python -m analysis.t12_exact
 	$(UV) run python -m analysis.results_md
 paper:  ## Build paper/main.pdf (needs pdflatex + bibtex)
 	cd paper && pdflatex -interaction=nonstopmode main >/dev/null; bibtex main >/dev/null; pdflatex -interaction=nonstopmode main >/dev/null; pdflatex -interaction=nonstopmode main | grep -E "Warning|Error" | grep -v Font || true
+
+env-check:  ## Report required and optional tools with versions
+	./scripts/env_check.sh
+
+release:  ## Clean archive of the committed tree in dist/ (no data, results or secrets)
+	./scripts/release.sh
 
 ci:  ## What CI runs
 	./scripts/ci.sh

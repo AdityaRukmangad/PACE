@@ -26,3 +26,4 @@ paper/*.bbl
 paper/*.blg
 # OS
 .DS_Store
+dist/

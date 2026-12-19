@@ -10,11 +10,12 @@ import { AblationDots, AblationTable } from "@/components/ablation";
 import { FidelityTable } from "@/components/limits";
 import { ExpHeat, ForecastTable, SkewChart } from "@/components/experiments";
 import { Replay } from "@/components/replay";
+import { Later } from "@/components/later";
 import * as d3 from "d3";
 
 const TABS = [
   ["overview", "Overview"], ["replay", "Replay and worker load"], ["results", "Results"],
-  ["limits", "Ablations and limitations"],
+  ["limits", "Ablations and limitations"], ["later", "Later results (T09–T12)"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -53,8 +54,8 @@ export default function Page() {
           On data never used for design or tuning, the frozen PACE-2 wins <b>{h?.p2.wins ?? "—"}</b> of{" "}
           <b>{h?.cells ?? "—"}</b> workload-and-parallelism cells under the pre-registered rule: the most of any policy,
           but not a majority. <b>{h?.runner.policy_label ?? "—"}</b> is next with <b>{h?.runner.wins ?? "—"}</b>.
-          These are historical results (produced before the 2026-12-19 data protocol) and all latency here is
-          simulated; no Flink latency or throughput has been measured yet.
+          These are historical, simulated results (produced before the 2026-12-19 data protocol). The new-tier
+          benchmark, local Flink measurements and an exact small-scale reference are under Later results.
         </p>
       </header>
 
@@ -72,6 +73,7 @@ export default function Page() {
           {tab === "replay" && <ReplayTab data={data} />}
           {tab === "results" && <><Fresh data={data} /><Experiments data={data} /></>}
           {tab === "limits" && <><Ablation data={data} /><Gates data={data} /></>}
+          {tab === "later" && <Later />}
         </div>
       )}
       <footer className="foot">
@@ -256,7 +258,7 @@ function Gates({ data }: { data: Data }) {
           </table>
         </div>
       </Card>
-      <Card wide title="Measured in Flink: routing only" sub="Measured, not simulated: the same synthetic trace routed by the simulator and by a Flink MiniCluster; per-subtask record counts compared (E0-lite). Latency and throughput in Flink are not measured yet (backlog T09).">
+      <Card wide title="Measured in Flink: routing only" sub="Measured, not simulated: the same synthetic trace routed by the simulator and by a Flink MiniCluster; per-subtask record counts compared (E0-lite). Local Flink throughput and latency (T09) are under Later results.">
         <FidelityTable rows={data.fidelity} />
       </Card>
       <Card title="How the numbers are made">

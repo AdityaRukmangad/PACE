@@ -21,5 +21,7 @@ Open http://localhost:3000. For a faster, production build: `npm run build` then
 
 `public/data/` holds aggregates only (means per policy and cell, and epoch summaries for three
 replays). Regenerate from the full results with `uv run python -m analysis.dashboard_export`
-from the repo root, which writes `data/dashboard/` and copies the files here. All latency is
-simulated; W4 is synthetic.
+from the repo root, which writes `data/dashboard/` and copies the files here. The later-results
+tab reads `t10_adaptive.csv`, `t11_*.csv`, `t12_exact.csv` (written by `analysis/pace_adaptive.py`,
+`analysis/t11.py`, `analysis/t12_exact.py`) and `flink_measured.csv`. Latency is simulated except
+in `flink_measured.csv` (local Flink MiniCluster, labelled MEASURED_FLINK); W4 is synthetic.

@@ -244,3 +244,7 @@ Each row: ID, question, answer, date, who decided. Defaults in TASKS.md apply un
 - Result (1,620 synthetic static instances, all optima proven): PACE/PACE-2 planners use ~4× the minimum extra pieces (median gap 3.0); with the optimum constrained to PACE's own piece counts the excess is 0 in every instance, so all of it is the piece-size (headroom) rule, not placement. PACE-lazy is optimal in 1,427 of 1,434 within-cap plans but exceeds the cap in 186 of 1,620 (repair limit, cf. P5). No method change.
 - T13 (baseline verification) and T14 (drift/ablations) skipped at the owner's request.
 - Runner fix found by the T12 tests: a forked pool worker could segfault while garbage-collecting objects inherited from DuckDB/HiGHS in the parent (only when both had been used in the same process, e.g. the test suite). `experiments/sim/run.py` now starts workers with `forkserver`. Smoke sweep: all simulation outputs identical to the fork version (only `wall_s` differs). No result needed rerunning: production runs never load HiGHS.
+
+## 2026-12-19 — T15, light version (owner: keep tasks light)
+- Dashboard: a "Later results (T09–T12)" tab reads committed aggregate CSVs only, each with a download link; no live simulator playground (the replay is precomputed and says so). Stale text claiming Flink latency/throughput were unmeasured was corrected.
+- Release: `make release` archives tracked files only (`git archive`), refuses a dirty tree, and fails if the archive lists data/, results, node_modules or a salt/.env file. `make env-check` reports tools and versions.

@@ -113,14 +113,16 @@ for the dashboard. No Docker, Kafka, cloud account or credentials are needed.
 make build   # Java package + Python env from uv.lock (exact versions)
 make demo    # ~10 s: synthetic trace, Hash / PKG / CheckCo* / PACE, recomputed from scratch
 make check   # ~2 min: all tests + demo + Flink MiniCluster routing check at P = 4
+make env-check  # which required/optional tools are installed, with versions
+make release    # dist/pace-<sha>.zip: committed tree only (no data, results or secrets)
 ```
 
 `make demo` prints load imbalance, extra partials and SLO attainment per policy. Its outputs go
 to `experiments/results/demo/` and never touch stored results.
 
 To start the dashboard, run `cd web && npm ci && npm run dev`. It shows a replay of
-precomputed simulator output, the results and the regime map, and the ablations and
-limitations.
+precomputed simulator output, the results and the regime map, the ablations and
+limitations, and the later results (T09 local Flink measurements, T10–T12) with CSV downloads.
 
 <details><summary>Full pipeline (reproducing figures and the paper)</summary>
 
