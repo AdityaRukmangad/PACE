@@ -228,6 +228,22 @@ def test_pace_escalation_spreads_an_unplanned_hot_key_and_conserves_records():
     assert len(set(r.worker[r.key_idx == top].tolist())) > 1  # the hot key was spread
 
 
+def test_pace_holder_rotation_splits_evenly_when_holder_choice_is_off():
+    ec = zipf_epochs(1.2, epochs=4, per_epoch=4000)
+    pol = make_policy("pace", t_slo=1.0, escalate=1.0, holder_choice=False)
+    pol.reset(ctx(ec, 8, seed=3))
+    for e, (start, k, c) in enumerate(ec.epochs()):
+        top = int(k[np.argmax(c)])
+        pol.route_epoch(e, start, k, c)  # builds a plan
+        pol.table = {top: [1, 5]}  # force a two-holder split of the hottest key
+        r = pol._route_per_record(e, k, c, escalate=True)
+        got = np.bincount(r.key_idx, weights=r.count, minlength=len(ec.keys))
+        assert np.array_equal(got, np.bincount(k, weights=c, minlength=len(ec.keys)))
+        m = r.key_idx == top
+        per = {w: int(r.count[m & (r.worker == w)].sum()) for w in (1, 5)}
+        assert set(r.worker[m].tolist()) == {1, 5}
+        assert abs(per[1] - per[5]) <= 0.05 * c.max()
+
 def test_pace_drain_moves_load_off_a_backlogged_worker():
     ec = zipf_epochs(1.1, epochs=4, per_epoch=4000)
     loads = []

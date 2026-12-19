@@ -9,7 +9,7 @@ After freezing PACE-2 (\S\ref{sec:pace2}), we evaluated it, PACE and every basel
 \end{itemize}
 Capacity on the real traces was sized for the 95th-percentile window, as in \S\ref{sec:e1day}. The scoring rule was written down before any fresh run. Each (workload, $P$) cell is won by the policy with the fewest extra partials among those that reach attainment 0.9; if none does, the highest attainment wins. Local-global (B2) is excluded as an upper bound.
 
-Table~\ref{tab:fresh} gives the tally over \FreshCells{} cells.
+Table~\ref{tab:fresh} gives the tally over \FreshCells{} cells; Fig.~\ref{fig:fresh} places each policy by its mean attainment and mean extra partials per dataset.
 \begin{itemize}
 \item PACE-2 wins \FreshPaceTwoWins{} cells and reaches attainment 0.9 in \FreshPaceTwoMet{}.
 \item The runner-up is \FreshRunnerUp{} with \FreshRunnerUpWins{} wins.
@@ -38,3 +38,9 @@ Mean attainment across all cells is \FreshPaceTwoAttMean{} for PACE-2. Among the
 \centering\footnotesize\setlength{\tabcolsep}{3pt}
 \input{tables/fresh_tally}
 \end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fresh_pareto_w4synthetic_w1_w2_w3.pdf}
+\caption{Fresh-data evaluation (W4 synthetic, W1, W2, W3). Each policy is placed at its mean extra partials and mean SLO attainment over the dataset's cells; the vertical line runs down to its worst cell. Dotted line: the 0.9 target. Up and to the left is better. On W3, PACE-2's marker covers CheckCo*'s; the two differ by at most a few hundredths of attainment and of a partial per window.}\label{fig:fresh}
+\end{figure*}

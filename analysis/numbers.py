@@ -287,6 +287,13 @@ def main():
             if len(r) > 1:
                 m.add("GtwoRatioCoarse", f"{r[1]['ratio']:.2f}", r[1]["ratio"])
     fresh(m)
+    from analysis import ablation2
+
+    ab = ablation2.load()
+    if ab is not None:
+        s2 = ablation2.summarise(ab)
+        ablation2.write_table(s2)
+        ablation2.macros(m, s2)
     m.add("NumSeeds", "3")
     m.write()
     print(f"{len(m.tex)} macros -> {OUT_TEX}")

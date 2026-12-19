@@ -16,7 +16,9 @@ import re
 import pandas as pd
 
 from analysis.figures import RES, TAB_MD, TAB_TEX
-from analysis.style import style
+import matplotlib.pyplot as plt
+
+from analysis.style import FULL_W, TEXT2, setup, style
 
 FRESH = {"fresh_w2": "W2 wiki", "fresh_w3": "W3 likes", "fresh_w4_grid": "W4 (synthetic)",
          "fresh_w1": "W1 taxi"}  # fmt: skip
@@ -124,6 +126,39 @@ def write_tables(w: pd.DataFrame, t: pd.DataFrame, n_cells: int):
     (TAB_TEX / "fresh_cells.tex").write_text("% Per-cell winners (fresh data)\n" + tex)
 
 
+def figure(m: pd.DataFrame):
+    """One panel per dataset: each policy at (mean extra partials, mean attainment) over the
+    dataset's cells, with a line down to its worst cell."""
+    from analysis.figures import _save
+
+    setup()
+    exps = [e for e in FRESH.values() if e in set(m.exp)]
+    fig, axs = plt.subplots(1, len(exps), figsize=(FULL_W, 2.0), sharey=True)
+    for ax, exp in zip(axs, exps, strict=True):
+        g = m[m.exp == exp].groupby("policy").agg(att=("att", "mean"), lo=("att", "min"),
+                                                   fan=("fan", "mean"))  # fmt: skip
+        for pol, r in g.iterrows():
+            lab, col, mk = style(pol)
+            big = pol == "pace2"
+            ax.vlines(r.fan, r.lo, r.att, color=col, lw=0.7, alpha=0.7)
+            ax.scatter(r.fan, r.att, color=col, marker=mk, s=40 if big else 16,
+                       edgecolors="white", linewidths=0.6, zorder=4 if big else 3,
+                       label=lab)  # fmt: skip
+        ax.axhline(0.9, color=TEXT2, lw=0.6, ls=":")
+        ax.set_xscale("symlog", linthresh=1)
+        ax.set_xlim(-0.3, 5000)
+        ax.set_ylim(-0.03, 1.03)
+        n = m[m.exp == exp].groupby(["cell", "P"]).ngroups
+        ax.set_title(f"{exp.replace(' (synthetic)', ' synthetic')}, {n} cells")
+    axs[0].set_ylabel("SLO attainment")
+    fig.supxlabel("extra partials per window (symlog); line: down to the worst cell", y=-0.02,
+                  fontsize=7)  # fmt: skip
+    h, lab = axs[0].get_legend_handles_labels()
+    fig.legend(h, lab, loc="upper center", ncol=10, bbox_to_anchor=(0.5, -0.06), fontsize=6,
+               handletextpad=0.2, columnspacing=0.8)  # fmt: skip
+    _save(fig, "fresh_pareto_w4synthetic_w1_w2_w3")
+
+
 def main():
     m = load()
     if m is None:
@@ -134,6 +169,7 @@ def main():
     m = m[m.set_index(["exp", "cell", "P"]).index.isin(keep)]
     t = tally(w, m)
     write_tables(w, t, len(w))
+    figure(m)
     print(w.groupby("exp").winner.value_counts().to_string())
     print(t.round(3).to_string())
     return m, w, t

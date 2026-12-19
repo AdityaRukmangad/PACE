@@ -23,7 +23,7 @@ POLICY_STYLE = {  # policy id -> (label, colour, marker)
     "pace_ab": ("PACE-AB", "#5598e7", "p"),  # low-rate revision variants (simulator only)
     "pace_abc": ("PACE-ABC", "#1757ac", "h"),
     "pace_c": ("PACE-C", "#0b3d91", "D"),
-    "pace2": ("PACE-2", "#0b3d91", "*"),
+    "pace2": ("PACE-2", "#0b3d91", "D"),  # never plotted with PACE-C (same marker)
     "checkco": ("CheckCo*", SLOTS[1], "s"),
     "pkg": ("PKG", SLOTS[2], "^"),
     "dchoices": ("D-Choices*", SLOTS[3], "v"),

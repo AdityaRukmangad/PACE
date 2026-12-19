@@ -416,6 +416,9 @@ class PaceConfig:
     #   its remaining records go to the source's least-loaded worker (0 = off)
     lazy_fallback: bool = False  # L: lazy piece count; if the plan is short, the g rule
     balance: bool = False  # P: least-loaded (LPT) placement of unsplit tracked keys
+    holder_choice: bool = True  # on the per-record path (C or E): a split key's record goes to
+    #   its least-loaded holder; False rotates over the holders (the table's even split), so
+    #   the ablation can remove C while E stays on
     pooled_margin: bool = False  # M: per-key margins scaled by sqrt(sum m^2)/sum m, so the total
     #   margin is that of a sum of independent errors, not the sum of per-key quantiles
 
@@ -589,6 +592,7 @@ class PacePolicy(Policy):
         s_n, p = self.ctx.sources, self.p
         local = [[0.0] * p for _ in range(s_n)]
         seen = [dict() for _ in range(s_n)]
+        rot = [dict() for _ in range(s_n)]
         thr = self.cfg.escalate * self._n_per_worker if escalate else float("inf")
         cw = self.cost_table if self.cfg.cost else np.ones(len(self.cost_table))
         acc: dict[int, int] = {}
@@ -597,7 +601,12 @@ class PacePolicy(Policy):
             src = i % s_n
             loc = local[src]
             if tgt and len(tgt) > 1:
-                w = min(tgt, key=lambda x: loc[x])
+                if self.cfg.holder_choice:
+                    w = min(tgt, key=lambda x: loc[x])
+                else:
+                    r = rot[src].get(k, 0)
+                    rot[src][k] = r + 1
+                    w = tgt[(r + src) % len(tgt)]
             else:
                 w = tgt[0] if tgt else int(self.hw[k])
                 if escalate:

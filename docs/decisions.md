@@ -88,3 +88,8 @@ Each row: ID, question, answer, date, who decided. Defaults in TASKS.md apply un
 - W3 fresh control: CheckCo* wins all 3 cells (no split needed). PACE-2 misses 0.9 at P = 32 (0.89).
 - W4 fresh seeds 4-5: PACE-2 wins 11 of the 12 cells with P ≥ 16. CheckCo* wins all 8 cells with P ≤ 8, plus s = 0.8 at P = 16.
 - Outcome: PACE-2 has the most wins (a plurality), not a majority. This is reported as such; the rule is not changed after the fact.
+
+## PACE-2 ablation (analysis only, 2026-12-19)
+- Correction found while setting up the ablation: with E on, the router takes the per-record path for every epoch, so C (least-loaded holder) applies at every rate. `per_record` and `n_min` have no effect in the frozen PACE-2. The paper text is corrected; the frozen behaviour is unchanged.
+- Added `holder_choice` (default True = frozen behaviour). False rotates a split key's records over its holders, which removes C while E stays on.
+- Ablation configs `abl2_w4/w3/w2` on the fresh data: PACE-2 with one of C, D, E, P, M removed, plus β 0.8. PACE is included for reference. Fixed before running; no variant is adopted.
