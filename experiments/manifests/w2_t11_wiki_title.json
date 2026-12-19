@@ -1,0 +1,65 @@
+{
+  "id": "w2_t11_wiki_title",
+  "workload": "W2",
+  "synthetic": false,
+  "epoch_file": "data/epochs/w2_t11_wiki_title_e10s.parquet",
+  "epoch_file_sha256": "c6a1d88aea5d0da15b3d5180acbe9d7c5a6fed2f8b8b5ddab2000159002c14ac",
+  "time_basis": "event time, UTC; windows [t, t + window_s)",
+  "window_s": 10,
+  "first_window_utc": "2026-12-19T13:57:00Z",
+  "end_utc": "2026-12-19T17:27:10Z",
+  "duration_s": 12610,
+  "windows_present": 1261,
+  "windows_expected": 1261,
+  "missing_windows": 0,
+  "utc_aligned": true,
+  "events": 383186,
+  "distinct_keys": 212362,
+  "checks": {
+    "utc_aligned": true,
+    "no_missing_windows": true,
+    "events_match_meta": true
+  },
+  "provenance": {
+    "workload": "W2",
+    "source": "Wikimedia EventStreams recentchange",
+    "key": "wiki_title",
+    "synthetic": false,
+    "n_events": 383186,
+    "rows_in": 383186,
+    "dropped": {
+      "missing_event_time": 0,
+      "missing_title": 0,
+      "missing_wiki": 0
+    },
+    "dropped_total_share": 0.0,
+    "duplicates_removed": 0,
+    "out_of_order": {
+      "basis": "exact receive order (file, q)",
+      "fraction": 0.009676762720976236,
+      "lateness_s_max": 0.913,
+      "lateness_s_p50": 0.003,
+      "lateness_s_p99": 0.652
+    },
+    "prepare": "ingest.recorded_prepare",
+    "prepare_version": 1,
+    "input_files": [
+      "recentchange-20261219T135703Z-s20261219T135703Z.jsonl.gz",
+      "recentchange-20261219T140000Z-s20261219T135703Z.jsonl.gz",
+      "recentchange-20261219T150000Z-s20261219T135703Z.jsonl.gz",
+      "recentchange-20261219T160000Z-s20261219T135703Z.jsonl.gz",
+      "recentchange-20261219T170000Z-s20261219T135703Z.jsonl.gz"
+    ]
+  },
+  "privacy": "public Wikimedia recentchange events; keys are wiki ids or page titles",
+  "used_by": [
+    {
+      "config": "t11_w23",
+      "role": "evaluation",
+      "slice_start_utc": "2026-12-19T14:02:00Z",
+      "slice_end_utc": "2026-12-19T16:32:00Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-19T14:32:00Z"
+    }
+  ]
+}

@@ -56,6 +56,14 @@
       "slice_end_utc": "end",
       "warmup_s": 1800,
       "scored_from_utc": "2026-12-15T12:30:00Z"
+    },
+    {
+      "config": "t10_adaptive_real",
+      "role": "evaluation",
+      "slice_start_utc": "2026-12-15T12:00:00Z",
+      "slice_end_utc": "end",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-15T12:30:00Z"
     }
   ]
 }

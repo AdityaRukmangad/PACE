@@ -1,0 +1,30 @@
+{
+  "trace": "w2_t11_wiki.parquet",
+  "workload": "W2",
+  "key": "wiki",
+  "synthetic": false,
+  "epoch_s": 10,
+  "n_events": 383186,
+  "n_keys": 384,
+  "duration_h": 3.499905,
+  "mean_rate_eps": 30.412412781362796,
+  "top1_share": 0.4230478148992917,
+  "top10_share": 0.7546961527821998,
+  "top100_share": 0.9840730089303888,
+  "zipf_head_slope": 2.5170325591858407,
+  "epoch_top1_share_median": 0.41245136186770426,
+  "epoch_top1_share_weighted_mean": 0.42324615199929017,
+  "epochs": 1261,
+  "epoch_events_median": 292.0,
+  "hourly_churn_median": 0.3192090395480226,
+  "hourly_churn_p90": 0.33333333333333337,
+  "out_of_order": {
+    "basis": "exact receive order (file, q)",
+    "fraction": 0.009676762720976236,
+    "lateness_s_max": 0.913,
+    "lateness_s_p50": 0.003,
+    "lateness_s_p99": 0.652
+  },
+  "epoch_counts_file": "data/epochs/w2_t11_wiki_e10s.parquet",
+  "key_stats_file": "data/epochs/w2_t11_wiki_keystats.parquet"
+}

@@ -77,6 +77,30 @@
       "slice_end_utc": "2026-02-12T05:00:00Z",
       "warmup_s": 259200,
       "scored_from_utc": "2026-02-05T05:00:00Z"
+    },
+    {
+      "config": "t11_w1",
+      "role": "evaluation",
+      "slice_start_utc": "2026-02-14T22:00:00Z",
+      "slice_end_utc": "2026-02-15T00:30:00Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-02-14T22:30:00Z"
+    },
+    {
+      "config": "t11_w1",
+      "role": "evaluation",
+      "slice_start_utc": "2026-02-20T22:00:00Z",
+      "slice_end_utc": "2026-02-21T00:30:00Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-02-20T22:30:00Z"
+    },
+    {
+      "config": "t11_w1",
+      "role": "evaluation",
+      "slice_start_utc": "2026-02-26T22:00:00Z",
+      "slice_end_utc": "2026-02-27T00:30:00Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-02-26T22:30:00Z"
     }
   ]
 }

@@ -1,0 +1,65 @@
+{
+  "id": "w3_t11_like_subject",
+  "workload": "W3",
+  "synthetic": false,
+  "epoch_file": "data/epochs/w3_t11_like_subject_e10s.parquet",
+  "epoch_file_sha256": "31931f9512e83a77fc0e0a3a518fd2eabf07e9f032244409c8cb228bd56a4da5",
+  "time_basis": "event time, UTC; windows [t, t + window_s)",
+  "window_s": 10,
+  "first_window_utc": "2026-12-19T13:58:00Z",
+  "end_utc": "2026-12-19T17:28:10Z",
+  "duration_s": 12610,
+  "windows_present": 1261,
+  "windows_expected": 1261,
+  "missing_windows": 0,
+  "utc_aligned": true,
+  "events": 3398713,
+  "distinct_keys": 822258,
+  "checks": {
+    "utc_aligned": true,
+    "no_missing_windows": true,
+    "events_match_meta": true
+  },
+  "provenance": {
+    "workload": "W3",
+    "source": "Bluesky Jetstream",
+    "key": "like_subject",
+    "synthetic": false,
+    "n_events": 3398713,
+    "rows_in": 3966093,
+    "dropped": {
+      "missing_event_time": 0,
+      "not_a_like": 564561,
+      "subject_not_a_post": 227
+    },
+    "dropped_total_share": 0.14249725179834696,
+    "duplicates_removed": 2592,
+    "out_of_order": {
+      "basis": "exact receive order (file, q)",
+      "fraction": 0.0,
+      "lateness_s_max": null,
+      "lateness_s_p50": null,
+      "lateness_s_p99": null
+    },
+    "prepare": "ingest.recorded_prepare",
+    "prepare_version": 1,
+    "input_files": [
+      "jetstream-20261219T135809Z-s20261219T135808Z.jsonl.gz",
+      "jetstream-20261219T140000Z-s20261219T135808Z.jsonl.gz",
+      "jetstream-20261219T150000Z-s20261219T135808Z.jsonl.gz",
+      "jetstream-20261219T160000Z-s20261219T135808Z.jsonl.gz",
+      "jetstream-20261219T170000Z-s20261219T135808Z.jsonl.gz"
+    ]
+  },
+  "privacy": "Bluesky Jetstream; every DID (incl. the author DID in a like's subject URI) is salted-hashed at record time; no post text kept",
+  "used_by": [
+    {
+      "config": "t11_w23",
+      "role": "evaluation",
+      "slice_start_utc": "2026-12-19T14:03:00Z",
+      "slice_end_utc": "2026-12-19T16:33:00Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-19T14:33:00Z"
+    }
+  ]
+}

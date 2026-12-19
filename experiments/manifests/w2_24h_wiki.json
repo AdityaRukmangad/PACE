@@ -91,6 +91,14 @@
       "scored_from_utc": "2026-12-17T12:59:50Z"
     },
     {
+      "config": "history/tune_t10_w2",
+      "role": "tuning/diagnostic",
+      "slice_start_utc": "2026-12-17T12:29:50Z",
+      "slice_end_utc": "2026-12-18T00:29:50Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-17T12:59:50Z"
+    },
+    {
       "config": "history/tune_v2_w2",
       "role": "tuning/diagnostic",
       "slice_start_utc": "2026-12-17T12:29:50Z",
