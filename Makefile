@@ -63,6 +63,7 @@ figs:  ## Regenerate all figures and tables from results
 	$(UV) run python -m analysis.numbers
 	$(UV) run python -m analysis.t11
 	$(UV) run python -m analysis.t12_exact
+	$(UV) run python -m analysis.paper_later
 	$(UV) run python -m analysis.results_md
 paper:  ## Build paper/main.pdf (needs pdflatex + bibtex)
 	cd paper && pdflatex -interaction=nonstopmode main >/dev/null; bibtex main >/dev/null; pdflatex -interaction=nonstopmode main >/dev/null; pdflatex -interaction=nonstopmode main | grep -E "Warning|Error" | grep -v Font || true

@@ -7,9 +7,9 @@ After freezing PACE-2 (\S\ref{sec:pace2}), we evaluated it, PACE and every basel
 \item W3: a fresh Bluesky like replay;
 \item W1: taxi days 36--42, never used before.
 \end{itemize}
-Capacity on the real traces was sized for the 95th-percentile window, as in \S\ref{sec:e1day}. The scoring rule was written down before any fresh run. Each (workload, $P$) cell is won by the policy with the fewest extra partials among those that reach attainment 0.9; if none does, the highest attainment wins. Local-global (B2) is excluded as an upper bound.
+Capacity on the real traces was sized for the 95th-percentile window, as in the earlier real-trace runs. The scoring rule was written down before any fresh run. Each (workload, $P$) cell is won by the policy with the fewest extra partials among those that reach attainment 0.9; if none does, the highest attainment wins. Local-global (B2) is excluded as an upper bound.
 
-Table~\ref{tab:fresh} gives the tally over \FreshCells{} cells; Fig.~\ref{fig:fresh} places each policy by its mean attainment and mean extra partials per dataset.
+Table~\ref{tab:fresh} gives the tally over \FreshCells{} cells (per-dataset Pareto plots are in the repository).
 \begin{itemize}
 \item PACE-2 wins \FreshPaceTwoWins{} cells and reaches attainment 0.9 in \FreshPaceTwoMet{}.
 \item The runner-up is \FreshRunnerUp{} with \FreshRunnerUpWins{} wins.
@@ -46,13 +46,7 @@ Mean attainment across all cells is \FreshPaceTwoAttMean{} for PACE-2. Among the
 \input{tables/fresh_tally}
 \end{table}
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/fresh_pareto_w4synthetic_w1_w2_w3.pdf}
-\caption{Fresh-data evaluation (W4 synthetic, W1, W2, W3). Each policy is placed at its mean extra partials and mean SLO attainment over the dataset's cells; the vertical line runs down to its worst cell. Dotted line: the 0.9 target. Up and to the left is better. On W3, PACE-2's marker covers CheckCo*'s; the two differ by at most a few hundredths of attainment and of a partial per window.}\label{fig:fresh}
-\end{figure*}
-
-\textbf{Which changes matter (ablation).} We removed one PACE-2 component at a time, and separately reset the setpoint to $\beta=0.8$, on the same fresh W4, W2 and W3 data (Table~\ref{tab:abl2}, Fig.~\ref{fig:abl2}). This is analysis only: it was fixed before running, and no variant is adopted from it. Differences are paired over (cell, seed) runs. The $p$-values are Wilcoxon signed-rank tests without correction; under Holm correction over the six variants, every conclusion below holds except the small W2 drain effect.
+\textbf{Which changes matter (ablation).} We removed one PACE-2 component at a time, and separately reset the setpoint to $\beta=0.8$, on the same fresh W4, W2 and W3 data (Table~\ref{tab:abl2}). This is analysis only: it was fixed before running, and no variant is adopted from it. Differences are paired over (cell, seed) runs. The $p$-values are Wilcoxon signed-rank tests without correction; under Holm correction over the six variants, every conclusion below holds except the small W2 drain effect.
 \begin{itemize}
 \item \textbf{P, LPT placement,} matters most on W4. Without it, attainment falls by \AbltwoWfourNoPDatt{} ($p=\AbltwoWfourNoPPatt$), and only \AbltwoWfourNoPMet{} cells meet the target. On W2 it has no effect (\AbltwoWtwoNoPDatt{}, $p=\AbltwoWtwoNoPPatt$).
 \item \textbf{E, escalation,} matters on both: \AbltwoWfourNoEDatt{} on W4 and \AbltwoWtwoNoEDatt{} on W2 (both $p\le\AbltwoWtwoNoEPatt$). On W4, removing E also adds \AbltwoWfourNoEDfan{} partials per window, because the plan then splits more.
@@ -72,9 +66,3 @@ Mean attainment across all cells is \FreshPaceTwoAttMean{} for PACE-2. Among the
 \centering\footnotesize\setlength{\tabcolsep}{4pt}
 \input{tables/abl2_paper}
 \end{table}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/abl2_pace2_fresh_w4synthetic_w2_w3.pdf}
-\caption{PACE-2 ablation on fresh data (W4 synthetic, W2, W3). Marker: mean over cells; line: down to the worst cell. Dotted line: the 0.9 target.}\label{fig:abl2}
-\end{figure}

@@ -1,6 +1,6 @@
 % Results. Every number comes from paper/numbers.tex (analysis/numbers.py); do not type numbers here.
 \section{Results}\label{sec:results}
-Sections~\ref{sec:e0} and~\ref{sec:e1} use real traces; all other results in this section are from W4 synthetic workloads. SLO attainment is the fraction of scored 10\,s epochs whose p99 latency is within $T$; extra partials are the partial results per window beyond one per key (the merge and state overhead of splitting). Starred baselines are provisional reimplementations (\S\ref{sec:method}).
+W4 results are synthetic; W1--W3 are real traces. All latency is simulated except \S\ref{sec:t09}. SLO attainment is the fraction of scored 10\,s epochs whose p99 latency is within $T$; extra partials are the partial results per window beyond one per key (the merge and state overhead of splitting). Starred baselines are provisional reimplementations (\S\ref{sec:method}).
 
 %E0
 \subsection{Simulator fidelity (E0-lite)}\label{sec:e0}
@@ -12,42 +12,9 @@ We replayed one 600\,s W4 trace ($s=1.1$, 20\,000 keys, hot set reshuffled every
 \input{tables/e0_fidelity_paper}
 \end{table}
 
-%E2E3
-\input{results_e1_real}
+\subsection{Earlier experiments with the original PACE}\label{sec:earlier}
+Before PACE-2 we ran the original design through a regime grid, drift, cost, SLO, ablation and sensitivity experiments (E1--E7, E10) and two real-trace studies; the full tables are in the repository (RESULTS.md). In short: on the W4 grid PACE met the target in \NumGridMeetsPace{} of \NumGridCells{} settings with about 1\,\% of the extra partials of PKG and D-Choices* where both met it, and with uneven per-key cost (CV 0.5) it kept attainment \NumCostbPaceSlo{} where count-based partitioners fell to $\le$\NumCostbCheckcoSlo{}; cost weighting was the component that mattered most. It also lost: a planner that splits only keys above a worker's mean load needed about a tenth of its partials, at high skew and $P\ge32$ no key-splitting policy met the target, drift robustness came from the uncertainty margin rather than the forecaster, and the seasonal forecaster did not beat EWMA on W1. On W1, PACE met the target with \NumRealWoneFanRatioDchoices{} of the partials of two-choice partitioners; on a low-rate Wikimedia stream it lost to per-record balancing until per-record holder choice was added (attainment \NumDayWikiPaceCSlo{}, W-Choices* \NumDayWikiWchoicesSlo{}). These losses motivated PACE-2.
 
 \input{results_fresh}
 
-\input{results_e2e3}
-
-%E4
-\input{results_e4}
-
-%E5
-\input{results_e5}
-
-%E6
-\input{results_e6}
-
-%E7
-\subsection{Ablation (E7)}\label{sec:e7}
-Fig.~\ref{fig:e7} removes one component at a time on W4 with per-key cost CV~1 and the hot set reshuffled every 30\,min ($P=16$, three seeds). The variants A1--A3 replace two components at once, following the specification's ablation design. With the 30\,min drift, full PACE attains \NumAblThirtyPaceSlo{} with \NumAblThirtyPaceFan{} extra partials per window. Cost weighting is the component that matters most here: the two variants that balance tuple counts instead of cost lose most of their attainment (A1, forecast with counts and a fixed imbalance target: \NumAblThirtyPaceFSlo{}; A3, reactive with counts and the SLO cap: \NumAblThirtyPaceSSlo{}), while A2 (reactive, cost, fixed target) keeps \NumAblThirtyPaceCSlo{}. Removing the quantile margin lowers attainment to \NumAblThirtyPaceNoqSlo{}; 30\,\% noise in the cost table lowers it to \NumAblThirtyPaceNoisycostSlo{} and an exact table changes little (\NumAblThirtyPaceExactcostSlo{}). Three components have no measurable effect on attainment: SLO feedback (\NumAblThirtyPaceNofbSlo{} without it, at \NumAblThirtyPaceNofbFan{} rather than \NumAblThirtyPaceFan{} extra partials), stickiness (\NumAblThirtyPaceNostickySlo{}), and the churn limit, which never bound in these runs (identical results). PACE-lazy attains \NumAblThirtyPaceLazySlo{} with \NumAblThirtyPaceLazyFan{} extra partials. With a 5\,min drift every variant loses attainment (full PACE \NumAblFivePaceSlo{}); the ordering of the variants is the same.
-
-The seeds disagree more than the variants do: in both regimes one seed's hot-set schedule is much harder than the others (dots in Fig.~\ref{fig:e7}). Misses concentrate in the epochs after each reshuffle, when the forecaster still predicts the previous hot set and the backlog built up in a few epochs takes several more to drain.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/e7_ablation_shuffle30min_w4synthetic.pdf}
-\caption{E7 ablation on W4 synthetic (cost CV 1, hot set reshuffled every 30\,min, $P=16$). Bars: mean over three seeds; dots: individual seeds.}\label{fig:e7}
-\end{figure}
-
-%E10
-\subsection{Sensitivity (E10)}\label{sec:e10}
-On the same workload (two seeds), PACE's attainment moves by at most a few points across quantile levels $q\in\{0.5,0.75,0.9,0.99\}$, tracked keys $K\in\{100,300,1000,3000\}$ and piece floors $g_{\min}\in\{0.05,0.1,0.2\}$ (Fig.~\ref{fig:e10}); the lowest is $q=0.5$ (\NumSensQZeroFiveSlo{} vs.\ \NumSensPaceSlo{}). $g_{\min}$ trades fan-out directly: \NumSensGminZeroZeroFiveFan{}, \NumSensPaceFan{} and \NumSensGminZeroTwoFan{} extra partials for $g_{\min}=0.05$, 0.1 and 0.2 at similar attainment. The default parameters are therefore not fragile on W4, and $g_{\min}=0.2$ would have been a cheaper default; we keep the specification's value because it was fixed before the study.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/e10_sensitivity_w4synthetic.pdf}
-\caption{E10 sensitivity of PACE on W4 synthetic (cost CV 1, hot set reshuffled every 30\,min, $P=16$). Bars: mean over two seeds; dots: seeds.}\label{fig:e10}
-\end{figure}
-
-\input{results_summary}
+\input{results_later}
