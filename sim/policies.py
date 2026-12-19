@@ -466,6 +466,12 @@ class PaceConfig:
     #   the ablation can remove C while E stays on
     pooled_margin: bool = False  # M: per-key margins scaled by sqrt(sum m^2)/sum m, so the total
     #   margin is that of a sum of independent errors, not the sum of per-key quantiles
+    # T10 exploratory variant (pace_adaptive): try cheaper plans first, each accepted only if
+    # its predicted maximum utilisation stays <= (1 - adaptive_margin) x cap and it is neither
+    # short nor at risk: (1) no extra pieces (whole keys placed and moved), (2) lazy pieces
+    # ceil(load / cap) + repair, (3) otherwise the normal rule (PACE-2's plan)
+    adaptive: bool = False
+    adaptive_margin: float = 0.05
 
 
 MODES = {
@@ -499,6 +505,7 @@ class PacePolicy(Policy):
             balance_unsplit_keys=c.balance,
         )
         self.params_lazy = dataclasses.replace(self.params, lazy_split=True)
+        self.params_whole = dataclasses.replace(self.params, max_pieces=1)
         # without an SLO (latency not modelled) the SLO modes fall back to the fixed-ε cap
         use_slo = c.slo and c.t_slo is not None
         self.ctrl = (
@@ -594,7 +601,10 @@ class PacePolicy(Policy):
                 total=total_load,
             )
 
-        if self.cfg.lazy_fallback:
+        stage = "normal"
+        if self.cfg.adaptive:
+            new_plan, stage = self._adaptive_plan(plan_with)
+        elif self.cfg.lazy_fallback:
             new_plan = plan_with(self.params_lazy)
             if new_plan.short:
                 new_plan = plan_with(self.params)
@@ -610,6 +620,7 @@ class PacePolicy(Policy):
                 "churn": new_plan.churn(self.previous_plan),
                 "hot": len(hot_keys),
                 "short": new_plan.short,
+                "stage": stage,
             }
         )
         self.previous_plan = new_plan
@@ -619,6 +630,20 @@ class PacePolicy(Policy):
             for k, ws in new_plan.workers.items()
             if len(ws) > 1 or ws[0] != hot_hash_worker[k]
         }
+
+    def _adaptive_plan(self, plan_with) -> tuple[Plan, str]:
+        """T10: the cheapest of (whole keys, lazy pieces) whose prediction clears the margin,
+        else the normal plan. Uses only the forecast-based inputs ``plan_with`` already has."""
+        for stage, params in (("whole", self.params_whole), ("lazy", self.params_lazy)):
+            cand = plan_with(params)
+            if (
+                not cand.short
+                and not cand.at_risk
+                and max(cand.pred_loads, default=0.0)
+                <= (1 - self.cfg.adaptive_margin) * cand.cap + 1e-12
+            ):
+                return cand, stage
+        return plan_with(self.params), "normal"
 
     def route_epoch(self, e, start, key_idx, count):
         if e == 0:

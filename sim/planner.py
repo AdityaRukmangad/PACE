@@ -41,6 +41,8 @@ class PlannerParams:
     balance_unsplit_keys: bool = False  # [P in PACE-2] unsplit hot keys go to the least-loaded
     #   worker (LPT), not their hash worker: a move costs no partials, since plans change only at
     #   window boundaries
+    max_pieces: int = 0  # [T10, pace_adaptive] at most this many pieces per key; 0 = P. With 1,
+    #   the plan only places and moves whole keys (no extra partials)
 
 
 @dataclass
@@ -100,8 +102,10 @@ def plan(
         at_risk = True
     piece_load_limit = max(cap - total / p, params.min_piece_fraction * cap)
     split_unit = cap if params.lazy_split else piece_load_limit
+    limit = min(p, params.max_pieces) if params.max_pieces > 0 else p
     split_count = {
-        k: min(p, max(1, math.ceil(v / split_unit))) if v > 0 else 1 for k, v in key_loads.items()
+        k: min(limit, max(1, math.ceil(v / split_unit))) if v > 0 else 1
+        for k, v in key_loads.items()
     }
     # deterministic tie break everywhere: load, then the Java string hash, then the key
     order = sorted(key_loads, key=lambda k: (-key_loads[k], _java_hash(k), k))
@@ -169,7 +173,7 @@ def plan(
             holders[k] = [low]
             worker_load[low] += key_loads[k]
             continue
-        candidates = [k for k, ws in holders.items() if top in ws and split_count[k] < p]
+        candidates = [k for k, ws in holders.items() if top in ws and split_count[k] < limit]
         if not candidates:
             short = True
             break
