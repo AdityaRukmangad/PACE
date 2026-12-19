@@ -126,7 +126,7 @@ async function main() {
     const s = pres.addSlide({ masterName: "TITLE_SLIDE", sectionTitle: "Opening" });
     s.addText("Stream Processing & Analytics | Course Project · Final Review", { placeholder: "kicker" });
     s.addText("Dynamic Load-Balanced Partitioning for Distributed Stream Processing under Workload Skew", { placeholder: "title" });
-    s.addText("PACE: SLO-driven, cost-aware key splitting. Built, evaluated, and checked on fresh data", { placeholder: "sub" });
+    s.addText("PACE: SLO-driven, cost-aware key splitting. Built, tested on fresh data and measured in Flink", { placeholder: "sub" });
     s.addText([{ text: "Department of Computer Science & Engineering (Data Science)", options: { breakLine: true } }, { text: "RV College of Engineering, Bengaluru" }], { placeholder: "dept" });
     s.addNotes("Same topic as our proposal: routing keyed data when a few keys carry most of the traffic. This review covers what we built (PACE and its revision PACE-2), how we tested it, and what the results support, including where it loses.");
   }
@@ -173,70 +173,24 @@ async function main() {
     band(s, "Our focus: key splitting, compared with hashing, shuffling and Flink's own skew fixes on the same data.");
   }
 
-  // ===================================================== 4-7 LITERATURE (kept, lightly updated)
-  const lit = [
-    ["Literature Review I: Foundations (2014–2017)", [
-      ["2014", "Gedik, VLDB Journal", "Partitioning functions for stateful data parallelism: balance load and limit migration", "Static model; predates modern engines"],
-      ["2015", "PKG, Nasir et al., ICDE", "Power of two choices + key splitting; merged into Apache Storm", "Two choices break down at high skew and large clusters"],
-      ["2016", "D-/W-Choices, ICDE", "SpaceSaving finds heavy hitters; they get d ≥ 2 (or all) workers", "Reactive; many partial results per hot key"],
-      ["2017", "Holistic partitioning, VLDB", "Joint model of tuple imbalance and aggregation cost", "No drift in key popularity"],
-      ["2017", "Consistent Grouping", "Routes by worker capacity on mixed-speed clusters", "Needs known capacities"],
-      ["2017–21", "PStream, IEEE TC", "Popularity-aware: shuffle hot keys, hash cold keys", "Shuffling hot keys duplicates their state"],
-    ], "Takeaway: splitting hot keys works. The open questions are how many splits, when, and at what merge cost.",
-      "PKG and D-/W-Choices are baselines in our study (reimplemented, marked with a star). Holistic partitioning already put aggregation cost into the model, so we do not claim cost-awareness as new."],
-    ["Literature Review II: Adaptivity (2018–2023)", [
-      ["2018", "FISH (arXiv)", "Detects recent hot keys in time-evolving streams", "Reactive: acts after skew appears"],
-      ["2019", "Megaphone, VLDB", "Fine-grained live state migration", "A migration mechanism, not a routing policy"],
-      ["2020", "Rhino, SIGMOD", "Proactive state migration via replication", "Pays replication cost continuously"],
-      ["2021", "KIP dynamic repartitioning", "Key Isolator Partitioner for Spark and Flink", "Repartitioning is heavier than splitting"],
-      ["2022", "Meces, USENIX ATC", "Migrates hot-key state first during rescaling", "Rescaling, not skew routing"],
-      ["2023", "Dalton, VLDB", "RL partitioner with partial + final aggregation cost model", "Learning overhead; no latency target"],
-      ["2023", "Aj-Stream, FGCS", "GRU forecasts key frequencies to rebalance joins", "Joins only, not aggregation"],
-    ], "Takeaway: systems became adaptive, but mostly react after skew appears. Forecasting exists only for joins.",
-      "Megaphone, Rhino and Meces solve how to move state. PACE sidesteps migration: routing changes only at window boundaries and two-stage aggregation stays exact. Dalton was dropped from our baselines (porting cost), as the proposal allowed."],
-    ["Literature Review III: Recent Work (2024–2025)", [
-      ["2024", "FlexSP, ICPP", "(1+β)-choice: split only a fraction β of keys; 17-node Flink", "Balances tuple counts, not processing time"],
-      ["2024", "FlexD, CCF THPC", "Hash cold keys, split hot keys progressively", "Synthetic Zipf evaluation"],
-      ["2025", "SH-Stream, J. Supercomputing", "Scores high-frequency keys, then splits them", "Own testbed; no industry baseline"],
-      ["2025", "CAG (SSRN preprint)", "Deterministic grouping aware of aggregation cost", "Not yet peer-reviewed"],
-      ["2025", "Cuckoo Heavy Keeper, VLDB", "Faster, more accurate heavy-hitter detection", "Detection only; no partitioning"],
-      ["2025", "Flink 2.0 disaggregated state, VLDB", "Decouples compute from state", "Changes migration cost, not routing"],
-    ], "Takeaway: the 2024–25 frontier is cheaper, finer splitting, still judged by imbalance and throughput, not latency.",
-      "These balance tuple counts. Our E5 experiment shows why that matters: once per-key cost varies, balanced counts no longer mean balanced work."],
-    ["Literature Review IV: 2026 Frontier and Industry", [
-      ["2026", "Sa-Stream, IEEE TSC", "Predicts key frequencies; adaptive hot-key threshold suppresses needless splits", "Closest work; not reimplemented"],
-      ["2026", "Pd-Stream, IEEE TMC", "Popularity-aware grouping: hot and cold keys routed differently", "Closest work; not reimplemented"],
-      ["2026", "StreamShield (ByteDance), arXiv", "Production Flink: maps each key to a bounded set of tasks", "Only where limited data loss is tolerable"],
-      ["2026", "CheckCo, arXiv", "Splits only keys above a worker's mean load, re-planned at checkpoints", "Datasets not public; our strongest rival"],
-      ["2026", "Fugue, VLDB", "Online elasticity: background state transfer", "Elasticity, not routing"],
-      ["Current", "Flink SQL tuning (industry)", "Local-global two-phase and split-distinct aggregation", "Never compared with academic schemes"],
-    ], "Takeaway: industry now splits hot keys too; CheckCo became our strongest baseline and wins at small scale.",
-      "Sa-Stream and Pd-Stream are the closest published work; we have not reimplemented them. CheckCo was reimplemented from its published summary (CheckCo*, provisional) and turned out to be the strongest rival: it wins 13 of 35 fresh cells."],
-  ];
-  for (const [title, rows, take, notes] of lit) {
-    const s = slide("Literature review", title, notes);
-    table(s, [["Year", "Work (venue)", "Core idea", "Limitation for our setting"], ...rows], { colW: [0.9, 2.6, 4.6, 3.9], fontSize: 12, rowH: 0.5 });
-    band(s, take);
-  }
-
-  // ===================================================== 8 SYNTHESIS
+  // ===================================================== 4 RELATED WORK (one slide)
   {
-    const s = slide("Literature review", "Literature Synthesis: What Each Work Covers", "Updated from the proposal: the last row is now what we delivered, not a plan. Forecasting was tried and did not beat EWMA (gate G2), so that cell is marked tried. Cost-weighting is tested on synthetic cost only, since real per-key cost was not measured (gate G1).");
+    const s = slide("Background", "Related Work at a Glance", "Fifteen years of work in one table. Splitting hot keys works (PKG, D-Choices). Holistic partitioning and Dalton already model merge cost, so we do not claim cost-awareness as new. Recent work (FlexSP, CheckCo, Sa-Stream, Pd-Stream) splits more selectively but is judged on balance or throughput, not on a latency target. Sa-Stream and Pd-Stream are the closest published work; we did not reimplement them. CheckCo* is our reimplementation and became the strongest rival.");
     const D = "●", P = "partial";
     const rows = [
-      ["PKG (2015)", D, "", "", "", "", ""],
-      ["D-Choices (2016)", D, P, "", "", "", ""],
-      ["Holistic (2017)", D, D, "", "", "", ""],
-      ["Dalton (2023)", D, D, "", "", "", ""],
-      ["FlexSP (2024)", D, D, "", "", "", ""],
-      ["FlexD (2024)", D, D, P, "", "", ""],
-      ["CheckCo (2026)", D, P, "", "", "", ""],
+      ["PKG (ICDE 2015)", D, "", "", "", "", ""],
+      ["D-/W-Choices (ICDE 2016)", D, P, "", "", "", ""],
+      ["Holistic (PVLDB 2017)", D, D, "", "", "", ""],
+      ["Dalton (PVLDB 2022)", D, D, "", "", "", ""],
+      ["FlexSP (ICPP 2024)", D, D, "", "", "", ""],
+      ["Sa-Stream / Pd-Stream (2026)", D, P, D, "", "", ""],
+      ["CheckCo (arXiv 2026)", D, P, "", "", "", ""],
     ];
     const hl = (t) => ({ text: t, options: { bold: true, color: HEX.navy, fill: { color: "D7E9F5" } } });
-    const last = ["PACE (this project, delivered)", D, D, "tried: no gain", "● synthetic cost", D, D].map(hl);
-    table(s, [["Work", "Splits keys", "Merge cost", "Predicts keys", "Tuple cost", "p99 target", "vs Flink fixes"], ...rows, last],
-      { colW: [3.3, 1.4, 1.4, 1.6, 1.7, 1.3, 1.3], fontSize: 12, rowH: 0.42 });
-    band(s, "● reported · partial = a partial form · blank = not seen. PACE covers the p99 target and the comparison with Flink's own fixes.", 6.25, 0.55);
+    const last = ["PACE / PACE-2 (ours)", D, D, "tried: no gain", "● synthetic cost", D, D].map(hl);
+    table(s, [["Work", "Splits keys", "Merge cost", "Predicts keys", "Per-tuple cost", "p99 target", "vs Flink fixes"], ...rows, last],
+      { colW: [3.3, 1.4, 1.4, 1.6, 1.7, 1.3, 1.3], fontSize: 13, rowH: 0.42 });
+    band(s, "● reported · partial = a partial form · blank = not seen. What PACE adds: a p99 target and a head-to-head with Flink's own skew fixes.", 6.25, 0.55);
   }
 
   // ===================================================== 9 GAP & NOVELTY
@@ -256,7 +210,7 @@ async function main() {
       ["target", "SLO-constrained minimum fan-out", "G6: fewest splits that keep every worker under a cap derived from the p99 target"],
       ["scale", "Cost-weighted, uncertainty-aware loads", "G5: plan on rate × per-key cost (simulated, not measured), with an upper-quantile margin"],
       ["lock", "Re-planning without state migration", "Routing changes only at window ends; two-stage aggregation stays exact"],
-      ["flask", "An open comparative study", "G1–G3: 11 partitioners, 3 real traces + synthetic, Flink-checked routing"],
+      ["flask", "An open comparative study", "G1–G3: 11 partitioners, 3 real traces + synthetic, measured in Flink"],
     ];
     claims.forEach(([ic, h, d], i) => {
       const y = 2.15 + i * 1.03;
@@ -266,27 +220,6 @@ async function main() {
       text(s, d, 7.45, y + 0.43, 5.1, 0.45, { fontSize: 12.5, color: C.accent6 });
     });
     band(s, "G4 (prediction) did not hold up: the seasonal forecaster never beat plain EWMA, so that claim is withdrawn.");
-  }
-
-  // ===================================================== 10 SCENARIOS
-  {
-    const s = slide("Problem", "Scenarios and Applications", "Same scenarios as the proposal. The three real ones are now our recorded workloads W1–W3; W4 is a synthetic Zipf generator used for controlled sweeps.");
-    const items = [
-      ["car", "Ride-hailing demand", "Busy zones and rush hours dominate trip counts (W1: 2 months of NYC TLC trips)", true],
-      ["wiki", "Edit monitoring", "A few wikis and bots dominate edits (W2: Wikimedia recordings, 2 h and 24 h)", true],
-      ["hashtag", "Social trends", "One viral post can swamp a worker (W3: Bluesky likes and hashtags)", true],
-      ["cart", "Flash sales", "One product takes most clicks for an hour", false],
-      ["iot", "IoT fleets", "A few chatty sensors send most readings", false],
-      ["card", "Payments and ad-tech", "A few merchants or campaigns carry most events", false],
-    ];
-    items.forEach(([ic, h, d, hot], i) => {
-      const x = 0.67 + (i % 3) * 4.07, y = 2.15 + Math.floor(i / 3) * 2.05;
-      card(s, x, y, 3.86, 1.85, { fill: hot ? "D7E9F5" : undefined, line: hot ? "005893" : undefined });
-      iconCircle(s, ic, x + 0.25, y + 0.25, 0.55, hot ? C.accent1 : C.accent2);
-      text(s, h, x + 0.95, y + 0.33, 2.8, 0.4, { fontSize: 16, bold: true, color: C.text2 });
-      text(s, d, x + 0.25, y + 0.95, 3.4, 0.8, { fontSize: 13.5 });
-    });
-    band(s, "Shared pattern: skewed keys, a hot set that shifts, stateful per-key aggregation. Highlighted cards are our test workloads.");
   }
 
   // ===================================================== 11 PROBLEM
@@ -310,29 +243,6 @@ async function main() {
       { text: "F counts partial results and state copies per window" },
     ], 7.4, 3.05, 5.05, 3.0, { fontSize: 14.5, fontFace: "Calibri", paraSpaceAfter: 6 });
     band(s, "Goal: meet the p99 target with the fewest splits, exact results, and no state migration.");
-  }
-
-  // ===================================================== 12 OBJECTIVES
-  {
-    const s = slide("Problem", "Objectives and Outcome", "Each objective from the proposal with its outcome. Two changed: latency is measured in a simulator whose routing is validated against Flink, not on a Flink cluster, so the throughput target was replaced by SLO attainment. We report this rather than hide it.");
-    const rows = [
-      ["Build an open testbed with swappable partitioners", "11 partitioners in the simulator; hash, round-robin, PKG and planned routing run in Flink", "Met", HEX.green],
-      ["Test on replayed real traces", "2 months NYC TLC, 2 h + 24 h Wikimedia and Bluesky, plus synthetic W4", "Met", HEX.green],
-      ["Beat hash routing under skew", "Hash meets the target in 2 of 35 fresh cells; PACE-2 in 34 of 35 (simulated latency)", "Met, metric changed", HEX.orange],
-      ["Fewer splits than always-split baselines at the same p99", "≈1 % of D-Choices*/PKG extra partials (W4); 15 % on NYC trips. Not vs CheckCo*", "Partly met", HEX.orange],
-      ["Exact, reproducible, open", "Two-stage Flink job exact for count, sum, HLL; code, configs and seeds in the repo", "Met", HEX.green],
-    ];
-    rows.forEach(([o, r, st, col], i) => {
-      const y = 2.15 + i * 0.84;
-      card(s, 0.67, y, 12.0, 0.72, { fill: i % 2 ? "FFFFFF" : undefined });
-      s.addShape(pres.shapes.OVAL, { x: 0.85, y: y + 0.16, w: 0.4, h: 0.4, fill: { color: C.text2 }, line: { color: C.text2 }, objectName: "num" + i });
-      text(s, String(i + 1), 0.85, y + 0.16, 0.4, 0.4, { fontSize: 13, bold: true, color: C.background1, align: "center", valign: "middle" });
-      text(s, o, 1.45, y + 0.08, 4.1, 0.6, { fontSize: 14, bold: true, color: C.text2, valign: "middle" });
-      text(s, r, 5.6, y + 0.08, 5.0, 0.6, { fontSize: 12.5, valign: "middle" });
-      s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 10.75, y: y + 0.15, w: 1.75, h: 0.42, rectRadius: 0.2, fill: { color: col }, line: { color: col }, objectName: "status" + i });
-      text(s, st, 10.75, y + 0.15, 1.75, 0.42, { fontSize: 12, bold: true, color: C.background1, align: "center", valign: "middle" });
-    });
-    caption(s, "Status against the targets fixed in the proposal. Latency is from the trace-driven simulator; Flink checks correctness and routing.", 6.45);
   }
 
   // ===================================================== 13 ARCHITECTURE
@@ -362,31 +272,11 @@ async function main() {
     box(8.92, 4.35, 1.75, 0.85, "Partial agg", "route, key, window");
     box(10.74, 4.35, 1.75, 0.85, "Final merge", "key, window");
     arrow(8.75, 4.78, 8.92, 4.78); arrow(10.67, 4.78, 10.74, 4.78);
-    text(s, "Exactness check vs single-stage · routing fidelity vs simulator", 7.0, 5.35, 5.5, 0.4, { fontSize: 12.5, italic: true, color: C.text2 });
+    text(s, "Exactness check · routing fidelity · measured latency", 7.0, 5.35, 5.5, 0.4, { fontSize: 12.5, italic: true, color: C.text2 });
     arrow(3.6, 3.58, 3.6, 3.85); arrow(9.7, 3.58, 9.7, 3.85);
     box(0.67, 6.12, 3.9, 0.62, "Results (Parquet, aggregates)", null, "FFFFFF");
     box(4.72, 6.12, 3.9, 0.62, "Paper figures + statistics", null, "FFFFFF");
     box(8.77, 6.12, 3.9, 0.62, "Interactive dashboard (Next.js)", null, "FFFFFF");
-  }
-
-  // ===================================================== 14 POLICIES
-  {
-    const s = slide("Methodology", "Methodology: Eleven Partitioners Compared", "Industry defaults, literature baselines and our designs, all scored identically. Starred baselines are reimplemented from their papers and are provisional. Dalton was dropped, as the proposal allowed; Sa-Stream and Pd-Stream are not reimplemented.");
-    const ours = (t) => ({ text: t, options: { bold: true, color: HEX.blue, fill: { color: "EEF6FC" } } });
-    const rows = [
-      ["B1", "Hash keyBy", "Industry default", "One worker per key"],
-      ["B2", "Local-global aggregation", "Industry fix (upper bound)", "Pre-aggregate upstream; excluded from scoring"],
-      ["B3", "Shuffle (round-robin) + merge", "Balance bound", "Every key on every worker"],
-      ["B4", "Static salting", "Industry fix", "Fixed list of hot keys, fixed salt"],
-      ["L1", "PKG (2015)", "Literature", "Two choices for every key"],
-      ["L2", "D-Choices* / W-Choices* (2016)", "Literature", "Heavy hitters get d or all workers"],
-      ["L3", "CheckCo* (2026)", "Literature", "Splits keys above mean worker load"],
-      ...[["A1", "PACE", "Ours", "SLO-driven, cost-weighted plan per window"],
-        ["A2", "PACE-lazy", "Ours (variant)", "Starts from the fewest pieces, repairs overloads"],
-        ["A3", "PACE-2 (frozen)", "Ours (revision)", "PACE + holder choice, drain-aware plan, escalation"]].map((r) => r.map(ours)),
-    ];
-    table(s, [["ID", "Policy", "Type", "How hot keys are handled"], ...rows], { colW: [0.8, 3.6, 2.8, 4.8], fontSize: 12.5, rowH: 0.4 });
-    caption(s, "* = reimplemented from published descriptions; provisional. All split-based policies share the same two-stage merge.", 6.75);
   }
 
   // ===================================================== 15 PROPOSED ALGORITHM: PACE pipeline
@@ -483,7 +373,7 @@ async function main() {
       { text: "Protocol: ", options: { bold: true, color: HEX.navy } },
       { text: "tuned only on a held-out W4 seed and the W2 tuning half · parameters frozen · then run once on fresh data: new W4 seeds, a different Wikimedia day, a new Bluesky replay and unused taxi days." },
     ], 1.6, 5.38, 10.9, 0.85, { fontSize: 14, valign: "middle" });
-    caption(s, "Frozen settings: drain 1.0, escalate 1.0, balance on, pooled margin on, setpoint 0.9. The ablation on slide 23 removes each change in turn.", 6.5);
+    caption(s, "Frozen settings: drain 1.0, escalate 1.0, balance on, pooled margin on, setpoint 0.9. The paper's ablation removes each change in turn.", 6.5);
   }
 
   // ===================================================== 18 DATA & EVALUATION
@@ -513,275 +403,191 @@ async function main() {
     text(s, bullets([
       "Per (workload, P) cell, among policies with attainment ≥ 0.9, the fewest extra partials wins",
       "If none reaches 0.9, highest attainment wins",
-      "35 fresh cells, P = 4–64",
+      "35 fresh cells + 35 new-benchmark cells",
     ], { space: 8 }), 9.04, 3.05, 3.45, 2.9, { fontSize: 14 });
-    band(s, "Experiments E0–E7: Flink fidelity, skew × scale grid, drift, uneven cost, SLO sweep, ablation · paired tests over seeds", 6.0, 0.5);
+    band(s, "Compared: hash, round-robin, salting, PKG, D-/W-Choices*, CheckCo*, PACE, PACE-lazy, PACE-2 (* = our reimplementation)", 6.0, 0.5);
   }
 
-  // ===================================================== 19 RESULT headline
+  // ===================================================== RESULT 1: fresh data
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Evaluation and results" });
-    s.addText("Result: PACE-2 Wins the Most Cells on Fresh Data", { placeholder: "title" });
-    s.addNotes("On data never used for design or tuning, frozen PACE-2 wins 16 of 35 cells under the pre-registered rule. That is the most of any policy, but not a majority: CheckCo* wins 13. PACE-2 meets the 0.9 target in 34 of 35 cells, more than any other policy except round-robin, which needs about 80 times the partials.");
-    const stats = [["16 / 35", "cells won by PACE-2", "most of any policy (plurality, not a majority)"], ["34 / 35", "cells meeting the 0.9 target", "only round-robin does better (35), at 80× the partials"], ["0.95", "mean SLO attainment", "worst cell 0.89"]];
+    s.addText("Result 1: Fresh Data, Most Wins but Not a Majority", { placeholder: "title" });
+    s.addNotes("On data never used for design or tuning, frozen PACE-2 wins 16 of 35 cells under the pre-registered rule: the most of any policy, but not a majority, because CheckCo* wins 13. PACE-2 meets the 0.9 target in 34 of 35 cells; only round-robin does better, at about 80 times the partials. By regime: PACE-2 wins at high parallelism and on Wikimedia; CheckCo* wins at small parallelism and on low-skew Bluesky, where it needs almost no splits; PACE-lazy wins the taxi cells.");
+    const stats = [["16 / 35", "cells won by PACE-2", "CheckCo* wins 13: a plurality, not a majority"], ["34 / 35", "cells meeting the 0.9 target", "round-robin meets 35, at ≈ 80× the partials"], ["0.95", "mean SLO attainment", "worst cell 0.89"]];
     stats.forEach(([v, l, d], i) => {
       const y = 2.15 + i * 1.42;
       card(s, 0.67, y, 4.6, 1.28, { fill: i === 0 ? "D7E9F5" : "FFFFFF", line: i === 0 ? "005893" : undefined });
       text(s, v, 0.9, y + 0.12, 2.1, 0.75, { fontSize: 36, bold: true, color: C.accent1, fontFace: "Cambria", valign: "middle" });
-      text(s, l, 3.0, y + 0.15, 2.2, 0.5, { fontSize: 14, bold: true, color: C.text2 });
-      text(s, d, 0.9, y + 0.88, 4.2, 0.35, { fontSize: 11.5, color: C.accent6 });
+      text(s, l, 3.0, y + 0.15, 2.2, 0.6, { fontSize: 14, bold: true, color: C.text2 });
+      text(s, d, 0.9, y + 0.88, 4.2, 0.35, { fontSize: 12, color: C.accent6 });
     });
-    const pol = ["PACE-2", "CheckCo*", "PACE-lazy", "D-Choices*", "Shuffle (B3)", "W-Choices*", "PKG", "PACE", "Hash (B1)", "Salting (B4)"];
-    const wins = [16, 13, 4, 2, 0, 0, 0, 0, 0, 0];
-    s.addChart(pres.charts.BAR, [{ name: "Cells won", labels: pol, values: wins }], {
-      ...chartBase, x: 5.55, y: 2.15, w: 7.12, h: 4.2, barDir: "bar", catAxisOrientation: "maxMin",
-      chartColors: [HEX.blue, HEX.orange, "D94848", "E3A008", "9CA3AF", "9CA3AF", "9CA3AF", "9CA3AF", "9CA3AF", "9CA3AF"],
-      showValue: true, dataLabelPosition: "outEnd", showLegend: false, showTitle: true, title: "Cells won under the pre-registered rule (35 fresh cells)",
-      valAxisMinVal: 0, valAxisMaxVal: 18, valAxisMajorUnit: 5, barGapWidthPct: 45,
-    });
-    caption(s, "Fresh data: W1–W3 real, W4 synthetic. Latency simulated. * = provisional reimplementation.", 6.55);
-  }
-
-  // ===================================================== 20 WHERE IT WINS / LOSES
-  {
-    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Evaluation and results" });
-    s.addText("Result: Where PACE-2 Wins and Where It Loses", { placeholder: "title" });
-    s.addNotes("PACE-2 dominates at high parallelism on the synthetic grid and wins most Wikimedia cells. It loses all small-parallelism synthetic cells and the low-skew Bluesky cells to CheckCo*, which there needs to split almost nothing. PACE-lazy takes the taxi cells. We report these losses.");
     const regimes = ["W4, P ≥ 16", "W2 wiki", "W4, P ≤ 8", "W3 likes", "W1 taxi"];
-    const data = [
+    s.addChart(pres.charts.BAR, [
       { name: "PACE-2", labels: regimes, values: [11, 5, 0, 0, 0] },
       { name: "CheckCo*", labels: regimes, values: [1, 1, 8, 3, 0] },
       { name: "PACE-lazy", labels: regimes, values: [0, 1, 0, 0, 3] },
       { name: "D-Choices*", labels: regimes, values: [0, 2, 0, 0, 0] },
-    ];
-    s.addChart(pres.charts.BAR, data, {
-      ...chartBase, x: 0.67, y: 2.1, w: 7.3, h: 4.6, barDir: "col", barGrouping: "stacked", chartColors: [HEX.blue, HEX.orange, "D94848", "E3A008"],
+    ], {
+      ...chartBase, x: 5.55, y: 2.1, w: 7.12, h: 4.3, barDir: "col", barGrouping: "stacked", chartColors: [HEX.blue, HEX.orange, "D94848", "E3A008"],
       showValue: true, dataLabelPosition: "ctr", dataLabelColor: "FFFFFF", dataLabelFormatCode: "0;;;", showLegend: true, legendPos: "b",
-      showTitle: true, title: "Cells won, by regime", valAxisMinVal: 0, valAxisMaxVal: 12, valAxisMajorUnit: 2, barGapWidthPct: 55,
+      showTitle: true, title: "Cells won, by regime (35 fresh cells)", valAxisMinVal: 0, valAxisMaxVal: 12, valAxisMajorUnit: 2, barGapWidthPct: 55,
     });
-    const notes = [
-      ["trophy", C.accent4, "Wins", "W4 at P ≥ 16: 11 of 12 cells, with 100–200 extra partials where no other splitter reaches 0.9"],
-      ["trophy", C.accent4, "Wins", "Wikimedia day: 5 of 9 cells"],
-      ["warn", C.accent3, "Loses", "W4 at P ≤ 8 and low-skew Bluesky: CheckCo* needs almost no splits there"],
-      ["warn", C.accent3, "Loses", "NYC taxi cells: PACE-lazy is cheaper"],
-    ];
-    notes.forEach(([ic, col, h, d], i) => {
-      const y = 2.15 + i * 1.12;
-      card(s, 8.2, y, 4.47, 1.0, { fill: "FFFFFF" });
-      iconCircle(s, ic, 8.38, y + 0.25, 0.5, col);
-      text(s, h, 9.05, y + 0.08, 3.4, 0.3, { fontSize: 14, bold: true, color: col === C.accent4 ? HEX.green : HEX.red });
-      text(s, d, 9.05, y + 0.4, 3.5, 0.6, { fontSize: 12 });
-    });
+    caption(s, "W1–W3 real, W4 synthetic. Latency simulated. * = provisional reimplementation. Ablation and per-dataset plots: paper and dashboard.", 6.6);
   }
 
-  // ===================================================== 21 COST FRONTIER TABLE
+  // ===================================================== RESULT 2: new-tier benchmark (T11)
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Evaluation and results" });
-    s.addText("Result: Attainment Against Cost", { placeholder: "title" });
-    s.addNotes("The trade-off in one table. Round-robin always meets the target but needs thousands of extra partials per window. CheckCo* is cheapest but misses the target in 20 of 35 cells. PACE-2 sits between: it meets the target almost everywhere at about 32 extra partials per window, and is Pareto-optimal in 29 cells.");
-    const g = (t) => ({ text: t, options: { color: HEX.green, bold: true } });
-    const r = (t) => ({ text: t, options: { color: HEX.red } });
-    const p2 = (t) => ({ text: t, options: { bold: true, color: HEX.navy, fill: { color: "D7E9F5" } } });
-    const rows = [
-      ["PACE-2 (frozen)", "16", "29", "34 / 35", "0.95", "0.89", "32.4"].map(p2),
-      ["CheckCo*", "13", "26", r("15 / 35"), "0.76", r("0.00"), g("5.7")],
-      ["PACE-lazy", "4", "22", "10 / 35", "0.71", "0.02", "7.8"],
-      ["D-Choices*", "2", "18", "19 / 35", "0.68", "0.00", r("336")],
-      ["Shuffle (B3)", "0", "25", g("35 / 35"), g("0.98"), g("0.96"), r("2,564")],
-      ["W-Choices*", "0", "16", "24 / 35", "0.92", "0.67", r("479")],
-      ["PKG", "0", "16", "17 / 35", "0.52", "0.00", "310"],
-      ["PACE (original)", "0", "7", "25 / 35", "0.89", "0.64", "68.1"],
-      ["Hash (B1)", "0", "21", r("2 / 35"), r("0.18"), "0.00", "0"],
-    ].map((row) => row.map((c) => (typeof c === "string" ? { text: c } : c)));
-    s.addTable([[..."Policy|Wins|Pareto cells|Cells ≥ 0.9|Mean attainment|Worst cell|Extra partials / window".split("|").map((h) => ({ text: h, options: { bold: true, color: "FFFFFF", fill: { color: HEX.navy } } }))], ...rows], {
-      x: 0.67, y: 2.15, w: 12.0, colW: [2.8, 1.1, 1.5, 1.6, 1.8, 1.4, 1.8], fontSize: 13, fontFace: "Calibri", color: HEX.text,
-      border: { type: "solid", pt: 0.5, color: "D1D5DB" }, margin: [3, 8, 3, 8], rowH: 0.42, align: "center",
-    });
-    band(s, "PACE-2: target met in 34 of 35 cells at ≈ 1/80 of round-robin's partials; CheckCo* is cheaper but misses the target in 20 cells.", 6.42);
-  }
-
-  // ===================================================== 22 COST + REAL
-  {
-    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Evaluation and results" });
-    s.addText("Result: Uneven Cost and Real Traces", { placeholder: "title" });
-    s.addNotes("E5 gives keys uneven processing cost. Every count-based baseline balances tuples, so at a cost spread of 0.5 their attainment collapses, while PACE plans on cost and keeps balance. On two months of real NYC trips the original PACE met the target with about 15 % of the extra partials of PKG and D-Choices*. Both are original-PACE results.");
-    const cv = ["0", "0.5", "1", "2"];
-    s.addChart(pres.charts.LINE, [
-      { name: "PACE", labels: cv, values: [0.94, 0.85, 0.74, 0.25] },
-      { name: "Shuffle (B3)", labels: cv, values: [0.98, 0.9, 0.81, 0.31] },
-      { name: "CheckCo*", labels: cv, values: [0.55, 0.01, 0.0, 0.0] },
-    ], {
-      ...chartBase, x: 0.67, y: 2.1, w: 6.6, h: 4.2, chartColors: [HEX.blue, "3F8F2F", HEX.orange], lineSize: 2.5, lineDataSymbol: "circle", lineDataSymbolSize: 8,
-      showLegend: true, legendPos: "b", showTitle: true, title: "E5: SLO attainment vs per-key cost spread (CV), W4 synthetic, P = 16",
-      valAxisMinVal: 0, valAxisMaxVal: 1, valAxisMajorUnit: 0.25, valAxisLabelFormatCode: "0.00", catAxisTitle: "cost coefficient of variation", showCatAxisTitle: true, catAxisTitleFontSize: 11, catAxisTitleColor: HEX.muted,
-    });
-    const items = [
-      ["scale", "Plan on cost, not counts", "At cost CV 0.5, count-based CheckCo*, PKG and D-Choices* fall to ≤ 0.01 attainment; PACE keeps 0.85 at 1/90 of round-robin's partials"],
-      ["car", "NYC trips, 2 months (real)", "PACE meets the target with ≈ 15 % of the extra partials of PKG and D-Choices*"],
-      ["wiki", "Low-rate Wikimedia (real)", "A per-window plan lost to per-record balancing; holder choice (C) in PACE-2 closed most of the gap"],
-    ];
-    items.forEach(([ic, h, d], i) => {
-      const y = 2.15 + i * 1.42;
-      card(s, 7.5, y, 5.17, 1.28, { fill: "FFFFFF" });
-      iconCircle(s, ic, 7.7, y + 0.2, 0.5);
-      text(s, h, 8.35, y + 0.13, 4.2, 0.35, { fontSize: 14.5, bold: true, color: C.text2 });
-      text(s, d, 8.35, y + 0.5, 4.2, 0.75, { fontSize: 12 });
-    });
-    caption(s, "Original PACE (before the revision). Busy-time imbalance stays at 1.08 for PACE across all cost spreads.", 6.55);
-  }
-
-  // ===================================================== 23 ABLATION
-  {
-    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Evaluation and results" });
-    s.addText("Result: What Each PACE-2 Change Contributes", { placeholder: "title" });
-    s.addNotes("Removing one change at a time, on the fresh data, for analysis only. Placement matters most on synthetic data, escalation on Wikimedia, holder choice on both. The drain-aware plan has no measurable effect. Removing the pooled margin or lowering the setpoint raises attainment slightly but costs 25 to 95 % more partials. On W3 nothing differs. Nothing was changed in the frozen design after this.");
-    const labels = ["− C holder choice", "− D drain-aware", "− E escalation", "− P placement", "− M pooled margin", "setpoint 0.8"];
+    s.addText("Result 2: New Benchmark with More Seeds and New Recordings", { placeholder: "title" });
+    s.addNotes("A second, larger check, declared before running: five seeds on 14 new synthetic cells (skew, uneven cost and tight-SLO variants), unused taxi days, and newly recorded Wikimedia and Bluesky streams. PACE-2 leads on the recorded streams, ties CheckCo* on synthetic data and trails PACE-lazy on taxi data. It never wins a majority in any group, but it meets the target in more cells than any splitter. Shared wins are exact ties under the declared tie rule.");
+    const groups = ["Synthetic W4 (14 cells)", "Taxi W1 (9 cells)", "New W2/W3 (12 cells)"];
     s.addChart(pres.charts.BAR, [
-      { name: "W4 synthetic", labels, values: [-0.027, -0.001, -0.032, -0.048, 0.007, 0.016] },
-      { name: "W2 wiki", labels, values: [-0.021, -0.005, -0.048, -0.001, 0.004, 0.0] },
+      { name: "PACE-2", labels: groups, values: [5, 4, 4] },
+      { name: "CheckCo*", labels: groups, values: [5, 0, 3] },
+      { name: "PACE-lazy", labels: groups, values: [1, 5, 2] },
+      { name: "PACE", labels: groups, values: [0, 0, 1] },
+      { name: "Shuffle (B3)", labels: groups, values: [1, 0, 0] },
     ], {
-      ...chartBase, x: 0.67, y: 2.1, w: 7.6, h: 4.3, barDir: "bar", catAxisOrientation: "maxMin", chartColors: [HEX.blue, HEX.orange],
-      showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "+0.000;−0.000;0", dataLabelFontSize: 10, showLegend: true, legendPos: "b",
-      showTitle: true, title: "Change in mean SLO attainment vs frozen PACE-2", catAxisLabelPos: "low", valAxisMinVal: -0.06, valAxisMaxVal: 0.03, valAxisMajorUnit: 0.02, valAxisLabelFormatCode: "0.00", barGapWidthPct: 40,
+      ...chartBase, x: 0.67, y: 2.1, w: 7.4, h: 4.3, barDir: "col", chartColors: [HEX.blue, HEX.orange, "D94848", "6B7280", "3F8F2F"],
+      showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0;;;", showLegend: true, legendPos: "b",
+      showTitle: true, title: "Outright wins per group (plus 2 shared wins each in synthetic)", valAxisMinVal: 0, valAxisMaxVal: 6, valAxisMajorUnit: 1, barGapWidthPct: 40,
     });
     const pts = [
-      ["P and E matter most", "−P: −0.048 on W4 (cells meeting 0.9 drop from 20 to 9). −E: −0.048 on W2"],
-      ["C helps on both", "−0.027 (W4) and −0.021 (W2), both p < 0.01"],
-      ["D does nothing measurable", "−0.001 on W4 (p = 0.97)"],
-      ["M and setpoint trade cost", "+0.007 / +0.016 attainment for +25 % / +95 % partials"],
+      ["trophy", C.accent4, "Leads on new recordings", "4 of 12 cells; meets 0.9 in 10 of 12 (CheckCo*: 3 of 12)"],
+      ["scale", C.accent1, "Ties CheckCo* on synthetic", "5 + 2 shared each; PACE-2 meets 0.9 in 10 of 14, CheckCo* in 5"],
+      ["warn", C.accent3, "Trails PACE-lazy on taxi", "4 vs 5 wins; PACE-2 meets 0.9 in all 9 cells"],
     ];
-    pts.forEach(([h, d], i) => {
-      const y = 2.15 + i * 1.05;
-      card(s, 8.5, y, 4.17, 0.92, { fill: "FFFFFF" });
-      text(s, h, 8.7, y + 0.08, 3.8, 0.32, { fontSize: 14, bold: true, color: C.text2 });
-      text(s, d, 8.7, y + 0.42, 3.85, 0.5, { fontSize: 12 });
+    pts.forEach(([ic, col, h, d], i) => {
+      const y = 2.15 + i * 1.4;
+      card(s, 8.3, y, 4.37, 1.25, { fill: "FFFFFF" });
+      iconCircle(s, ic, 8.48, y + 0.3, 0.5, col);
+      text(s, h, 9.15, y + 0.12, 3.4, 0.35, { fontSize: 14.5, bold: true, color: C.text2 });
+      text(s, d, 9.15, y + 0.5, 3.4, 0.7, { fontSize: 12.5 });
     });
-    caption(s, "Paired over (cell, seed) runs; Wilcoxon signed-rank. W3 shows no differences. Analysis only: the frozen design was not changed.", 6.55);
+    caption(s, "Declared before running; 5 seeds synthetic, 3 seeds real. Three tight-SLO synthetic cells are infeasible for every policy.", 6.6);
   }
 
-  // ===================================================== 24 CORRECTNESS & GATES
+  // ===================================================== RESULT 3: drift recovery
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Evaluation and results" });
-    s.addText("Correctness, Fidelity and Pre-Registered Gates", { placeholder: "title" });
-    s.addNotes("The Flink job is exact under every routing we tested, and the simulator's per-worker routing matches Flink: the mean per-worker difference stays under 1 % for every policy and P (worst single window 11.7 %, PKG at P = 8). We fixed five go/no-go gates before the study. Two pass, one is not measured, one fails and one passes only against two of three rivals. A failed gate is reported, not dropped.");
-    const tiles = [["Exact", "two-stage Flink result = single-stage for count, sum, HLL", "check"], ["< 1 %", "mean per-worker routing difference, simulator vs Flink (worst window 11.7 %)", "server"], ["300 / 300", "Python and Java planners agree bit-for-bit", "code"]];
-    tiles.forEach(([v, d, ic], i) => {
-      const x = 0.67 + i * 4.07;
-      card(s, x, 2.1, 3.86, 1.15, { fill: "FFFFFF" });
-      iconCircle(s, ic, x + 0.2, 2.4, 0.55, C.accent4);
-      text(s, v, x + 0.95, 2.2, 2.8, 0.5, { fontSize: 24, bold: true, color: C.accent4, fontFace: "Cambria" });
-      text(s, d, x + 0.95, 2.7, 2.8, 0.5, { fontSize: 11.5, color: C.accent6 });
-    });
-    const st = (t, c) => ({ text: t, options: { bold: true, color: c } });
-    const rows = [
-      ["G0", "A real workload has hash imbalance λ ≥ 2 at P = 16", st("Passes", HEX.green), "W2 wiki λ = 7.56 (floor 1.41)"],
-      ["G1", "Measured per-key cost CV ≥ 0.3 on a real workload", st("Not measured", HEX.orange), "Only proxies (0.31–0.88); E5 uses synthetic cost"],
-      ["G2", "Forecast error ≤ 0.8 × EWMA on W1", st("Fails", HEX.red), "Ratio 1.00 (60 s), 0.86 (15 min): forecast claim withdrawn"],
-      ["G3", "Meets SLO with ≤ 0.8 × the fan-out of D-Choices / CheckCo", st("Partly", HEX.orange), "≈ 1 % (0.008×) of D-Choices*/PKG partials; 11× CheckCo* (original PACE)"],
-      ["G4", "No baseline beats PACE on attainment and fan-out", st("Holds", HEX.green), "Fresh data: none beats PACE-2 on both"],
-    ].map((r) => r.map((c) => (typeof c === "string" ? { text: c } : c)));
-    s.addTable([["Gate", "Condition", "Status", "Evidence"].map((h) => ({ text: h, options: { bold: true, color: "FFFFFF", fill: { color: HEX.navy } } })), ...rows], {
-      x: 0.67, y: 3.5, w: 12.0, colW: [0.8, 4.6, 1.6, 5.0], fontSize: 12.5, fontFace: "Calibri", color: HEX.text,
-      border: { type: "solid", pt: 0.5, color: "D1D5DB" }, margin: [3, 6, 3, 6], rowH: 0.48,
-    });
+    s.addText("Result 3: Recovering When the Hot Keys Change", { placeholder: "title" });
+    s.addNotes("We switch the hot set mid-run and count the 10-second windows whose p99 stays above the target afterwards. PACE-2 recovers in 2 windows at both 8 and 32 workers, because escalation spreads a newly hot key inside the same window. The original PACE and CheckCo* wait for the next plan and stay over the target for 5 to 19 windows. Round-robin never goes over, but at 8 to 94 times PACE-2's partials. Synthetic data.");
+    s.addImage({ path: "../../paper/figures/t11_drift_recovery_w4synthetic.png", x: 0.67, y: 2.1, w: 7.6, h: 4.17, altText: "p99 over time around a hot-set change for PACE-2, PACE, CheckCo*, Shuffle and Hash" });
+    const rows = [["Policy", "P = 8", "P = 32"], ["PACE-2", "2", "2"], ["PACE", "6", "18"], ["CheckCo*", "5", "19"], ["Shuffle (B3)", "0", "0"], ["Hash (B1)", "60", "60"]];
+    const hd = rows[0].map((h) => ({ text: h, options: { bold: true, color: "FFFFFF", fill: { color: HEX.navy } } }));
+    const body = rows.slice(1).map((r, i) => r.map((c) => ({ text: c, options: i === 0 ? { bold: true, color: HEX.navy, fill: { color: "D7E9F5" } } : { fill: { color: i % 2 ? "F5F9FC" : "FFFFFF" } } })));
+    text(s, "Windows above the target after the change (10 runs)", 8.55, 2.1, 4.1, 0.6, { fontSize: 14, bold: true, color: C.text2 });
+    s.addTable([hd, ...body], { x: 8.55, y: 2.75, w: 4.1, colW: [1.9, 1.1, 1.1], fontSize: 13, fontFace: "Calibri", color: HEX.text, border: { type: "solid", pt: 0.5, color: "D1D5DB" }, margin: [3, 6, 3, 6], rowH: 0.4, align: "center" });
+    band(s, "Escalation (E) spreads a newly hot key inside the window: PACE-2 recovers in 2 windows; plan-only policies need 5–19.", 6.42);
   }
 
-  // ===================================================== 25 OUTCOMES
+  // ===================================================== RESULT 4: measured in Flink (T09)
+  {
+    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Evaluation and results" });
+    s.addText("Result 4: Measured in a Real Flink Job", { placeholder: "title" });
+    s.addNotes("To check that the simulator's story holds in a real engine, we ran hash, round-robin and PACE-2 in a local Flink MiniCluster: per-record routing in Java, the plan replayed from the simulator, three runs each. PACE-2 gives the highest throughput on both traces and the lowest p99 at a high input rate, with about the partials of hashing on W4 rather than round-robin's. This is one 4-core machine, not a cluster, so the absolute numbers are small-scale.");
+    const rows = [
+      ["Workload", "Policy", "Max throughput (rec/s)", "p99 at high rate (ms)", "Partials"],
+      ["W4 synthetic", "Hash (B1)", "77k", "3,801", "172k"],
+      ["W4 synthetic", "Shuffle (B3)", "101k", "1,454", "261k"],
+      ["W4 synthetic", "PACE-2", "105k", "816", "173k"],
+      ["W2 wiki", "Hash (B1)", "93k", "4,484", "7.9k"],
+      ["W2 wiki", "Shuffle (B3)", "139k", "708", "23.6k"],
+      ["W2 wiki", "PACE-2", "141k", "610", "8.4k"],
+    ];
+    const hd = rows[0].map((h) => ({ text: h, options: { bold: true, color: "FFFFFF", fill: { color: HEX.navy } } }));
+    const body = rows.slice(1).map((r) => r.map((c) => ({ text: c, options: r[1] === "PACE-2" ? { bold: true, color: HEX.navy, fill: { color: "D7E9F5" } } : { fill: { color: "FFFFFF" } } })));
+    s.addTable([hd, ...body], { x: 0.67, y: 2.15, w: 7.6, colW: [1.6, 1.5, 1.6, 1.6, 1.3], fontSize: 13, fontFace: "Calibri", color: HEX.text, border: { type: "solid", pt: 0.5, color: "D1D5DB" }, margin: [3, 6, 3, 6], rowH: 0.48, align: "center" });
+    const pts = [
+      ["bolt", "Highest throughput", "+37 % over hash on W4, +52 % on W2"],
+      ["gauge", "Lowest p99 under load", "W4 at 90k rec/s: 816 ms vs 3,801 (hash) and 1,454 (shuffle)"],
+      ["layers", "Few extra partials", "W4: about hash's count; shuffle needs 51 % more"],
+    ];
+    pts.forEach(([ic, h, d], i) => {
+      const y = 2.15 + i * 1.3;
+      card(s, 8.55, y, 4.12, 1.15, { fill: "FFFFFF" });
+      iconCircle(s, ic, 8.72, y + 0.3, 0.5, C.accent4);
+      text(s, h, 9.4, y + 0.12, 3.15, 0.35, { fontSize: 14.5, bold: true, color: C.text2 });
+      text(s, d, 9.4, y + 0.48, 3.15, 0.65, { fontSize: 12.5 });
+    });
+    caption(s, "Flink 1.20 MiniCluster, one 4-core machine, 3 runs each; p99 at 90k (W4) and 130k (W2) rec/s. Exact output checked on every run.", 6.2);
+  }
+
+  // ===================================================== CORRECTNESS + EXACT CHECK (T12)
+  {
+    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Evaluation and results" });
+    s.addText("Correctness and Distance from the Optimal Plan", { placeholder: "title" });
+    s.addNotes("Four correctness checks pass: the two-stage Flink result equals single-stage, the simulator's routing matches Flink to under 1 % per worker, the Python and Java planners agree on 300 random cases, and the Java PACE-2 router passes 120 golden cases. Then we solved the planning problem exactly with an integer program on 1,620 small instances. PACE's plans are never below the optimum and use a median of 3 more pieces; they are exactly optimal for PACE's own piece-count rule, so the gap comes from that rule, not the placement. PACE-lazy matches the optimum in almost every instance it solves but goes over the cap in 186.");
+    const tiles = [["Exact", "two-stage Flink = single-stage for count, sum, HLL", "check"], ["< 1 %", "mean per-worker routing gap, simulator vs Flink", "server"], ["300 + 120", "planner cases agree (Python/Java) · router golden cases", "code"]];
+    tiles.forEach(([v, d, ic], i) => {
+      const x = 0.67 + i * 4.07;
+      card(s, x, 2.1, 3.86, 1.2, { fill: "FFFFFF" });
+      iconCircle(s, ic, x + 0.2, 2.42, 0.55, C.accent4);
+      text(s, v, x + 0.95, 2.18, 2.8, 0.5, { fontSize: 24, bold: true, color: C.accent4, fontFace: "Cambria" });
+      text(s, d, x + 0.95, 2.7, 2.8, 0.55, { fontSize: 12, color: C.accent6 });
+    });
+    card(s, 0.67, 3.55, 12.0, 2.55, { fill: "D7E9F5", line: "005893" });
+    iconCircle(s, "target", 0.9, 3.78, 0.55);
+    text(s, "Exact optimum (integer program) on 1,620 small instances", 1.65, 3.82, 10.5, 0.4, { fontSize: 17, bold: true, color: C.text2 });
+    const big = [["3", "median extra pieces vs the optimum (PACE, PACE-2; 90th pct 9)"], ["0", "extra pieces vs the optimum under PACE's own piece-count rule"], ["186", "instances where PACE-lazy goes over the cap"]];
+    big.forEach(([v, d], i) => {
+      const x = 0.95 + i * 3.95;
+      text(s, v, x, 4.4, 1.2, 0.8, { fontSize: 40, bold: true, color: C.accent1, fontFace: "Cambria", valign: "middle" });
+      text(s, d, x + 1.25, 4.45, 2.5, 1.4, { fontSize: 13.5 });
+    });
+    band(s, "The gap to the optimum comes from the piece-count rule, not placement: a concrete fix for the small-P losses to CheckCo*.", 6.42);
+  }
+
+  // ===================================================== OUTCOMES + LIMITATIONS
   pres.addSection({ title: "Outcomes" }); SECTIONS["Outcomes"] = true;
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Outcomes" });
-    s.addText("Outcomes and Deliverables", { placeholder: "title" });
-    s.addNotes("What the project leaves behind: an algorithm with a clear formulation, an open testbed, a study with honest results, a paper draft and an interactive dashboard. The headline finding: under a latency objective, PACE-2 is the cheapest policy that meets the target at high parallelism and on most Wikimedia cells, while a CheckCo-style planner is cheaper at small scale.");
-    const outs = [
-      ["route", "PACE and PACE-2", "SLO-driven, cost-weighted key-splitting planner; deterministic Java and Python versions"],
-      ["server", "Open Flink testbed", "Two-stage exact aggregation, RouteAssigner, MiniCluster tests; Flink 1.20, Java 17"],
-      ["flask", "Trace-driven simulator", "11 partitioners, Lindley queue model, validated against Flink routing"],
-      ["database", "Real workloads", "NYC TLC, Wikimedia and Bluesky recordings; aggregates only, IDs salted-hashed"],
-      ["book", "Paper draft (IEEE)", "14 pages: formulation, proofs, 8 experiments, ablation, gates, threats to validity"],
-      ["display", "Interactive dashboard", "Next.js: live replay of policies, fresh results, ablation, gates"],
-    ];
-    outs.forEach(([ic, h, d], i) => {
-      const x = 0.67 + (i % 3) * 4.07, y = 2.15 + Math.floor(i / 3) * 1.95;
-      card(s, x, y, 3.86, 1.75, { fill: "FFFFFF" });
-      iconCircle(s, ic, x + 0.22, y + 0.22, 0.52);
-      text(s, h, x + 0.9, y + 0.28, 2.85, 0.4, { fontSize: 15, bold: true, color: C.text2 });
-      text(s, d, x + 0.22, y + 0.9, 3.45, 0.75, { fontSize: 14 });
-    });
-    band(s, "Finding: at high parallelism and on most Wikimedia cells, PACE-2 is the cheapest policy that meets the latency target; at small scale CheckCo* is cheaper.", 6.2, 0.7);
+    s.addText("Outcomes, Limitations and Next Steps", { placeholder: "title" });
+    s.addNotes("Deliverables: the algorithm in Python and Java, a Flink testbed with exact two-stage aggregation, the simulator, three recorded real workloads, an 8-page paper and the dashboard. Limitations, stated openly: most latency is simulated, the Flink measurements are on one machine, the baselines are our reimplementations, PACE-2 was designed after earlier losses, and real per-key cost was not measured. An adaptive-margin variant (T10) was tested and not adopted. Next: fix the piece-count rule, run on a cluster, add Sa-Stream and Pd-Stream.");
+    card(s, 0.67, 2.15, 3.85, 3.95, { fill: "FFFFFF" });
+    iconCircle(s, "trophy", 0.9, 2.35, 0.5, C.accent4);
+    text(s, "Delivered", 1.55, 2.42, 2.8, 0.4, { fontSize: 18, bold: true, color: C.text2 });
+    text(s, bullets(["PACE and PACE-2 (Python + Java)", "Flink testbed, exact two-stage merge", "Simulator with 11 partitioners", "3 recorded real workloads", "8-page IEEE paper", "Interactive dashboard"], { space: 7 }), 0.9, 3.0, 3.5, 3.0, { fontSize: 14 });
+    card(s, 4.74, 2.15, 3.85, 3.95);
+    iconCircle(s, "warn", 4.97, 2.35, 0.5, C.accent3);
+    text(s, "Limitations", 5.62, 2.42, 2.8, 0.4, { fontSize: 18, bold: true, color: C.text2 });
+    text(s, bullets(["Most latency simulated; Flink runs on one machine", "Starred baselines are our reimplementations", "PACE-2 designed after earlier losses (tested only on fresh data)", "Real per-key cost not measured", "Adaptive margin (T10) tested, not adopted"], { space: 7 }), 4.97, 3.0, 3.5, 3.0, { fontSize: 14 });
+    card(s, 8.81, 2.15, 3.86, 3.95, { fill: "FFFFFF" });
+    iconCircle(s, "bolt", 9.04, 2.35, 0.5);
+    text(s, "Next steps", 9.69, 2.42, 2.8, 0.4, { fontSize: 18, bold: true, color: C.text2 });
+    text(s, bullets(["Fix the piece-count rule (gap to optimum)", "Closed-loop PACE-2 on a Flink cluster", "Reimplement Sa-Stream and Pd-Stream", "Measure real per-key cost"], { space: 7 }), 9.04, 3.0, 3.45, 3.0, { fontSize: 14 });
+    band(s, "Finding: PACE-2 meets the latency target in more cells than any other splitter and wins the most, but never a majority.", 6.3, 0.6);
   }
 
-  // ===================================================== 26 LIMITATIONS & FUTURE
-  {
-    const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Outcomes" });
-    s.addText("Limitations and Future Work", { placeholder: "title" });
-    s.addNotes("Limitations we state openly: simulated latency, provisional reimplementations, a revision designed after seeing losses (mitigated by fresh-data evaluation), few seeds on some fresh workloads, and no measured real per-key cost. Future work closes the loop in Flink and adds the closest 2026 baselines.");
-    card(s, 0.67, 2.15, 5.85, 4.15);
-    iconCircle(s, "warn", 0.9, 2.35, 0.5, C.accent3);
-    text(s, "Limitations", 1.55, 2.42, 4.5, 0.4, { fontSize: 18, bold: true, color: C.text2 });
-    text(s, bullets([
-      "Latency is simulated; Flink checks correctness and routing, not timing",
-      "CheckCo*, D-/W-Choices* are provisional reimplementations",
-      "PACE-2 was designed after earlier losses (evaluated only on fresh data)",
-      "Fresh W3 and W4 use one and two seeds",
-      "Per-key cost not measured on real data (gate G1)",
-    ], { space: 9 }), 0.9, 3.0, 5.4, 3.2, { fontSize: 16 });
-    card(s, 6.82, 2.15, 5.85, 4.15, { fill: "FFFFFF" });
-    iconCircle(s, "bolt", 7.05, 2.35, 0.5, C.accent4);
-    text(s, "Future work", 7.7, 2.42, 4.5, 0.4, { fontSize: 18, bold: true, color: C.text2 });
-    text(s, bullets([
-      "Closed-loop PACE-2 inside Flink, with latency measured on a cluster",
-      "Fix the piece-count rule so PACE matches CheckCo* at small P",
-      "Reimplement Sa-Stream and Pd-Stream; more seeds",
-      "Measure real per-key cost (enrichment, large state)",
-      "Release the testbed and dashboard as a benchmark",
-    ], { space: 9 }), 7.05, 3.0, 5.4, 3.2, { fontSize: 16 });
-  }
-
-  // ===================================================== 27-28 REFERENCES
+  // ===================================================== REFERENCES (one slide)
   pres.addSection({ title: "References" }); SECTIONS["References"] = true;
-  const refs1 = [
-    "[1] B. Gedik, “Partitioning functions for stateful data parallelism in stream processing,” VLDB J., 2014.",
-    "[2] M. A. U. Nasir et al., “The power of both choices: Practical load balancing for distributed stream processing engines,” ICDE, 2015.",
-    "[3] M. A. U. Nasir et al., “When two choices are not enough: Balancing at scale in distributed stream processing,” ICDE, 2016.",
-    "[4] N. R. Katsipoulakis, A. Labrinidis, P. K. Chrysanthis, “A holistic view of stream partitioning costs,” PVLDB 10(11), 2017.",
-    "[5] M. A. U. Nasir et al., “Load balancing for skewed streams on heterogeneous clusters,” arXiv:1705.09073, 2017.",
-    "[6] “PStream: A popularity-aware differentiated distributed stream processing system,” IEEE Trans. Computers, 2021.",
-    "[7] Y. Huang et al., “Efficient time-evolving stream processing at scale (FISH),” arXiv:1806.00760, 2018.",
-    "[8] M. Hoffmann et al., “Megaphone: Latency-conscious state migration for distributed streaming dataflows,” PVLDB 12(9), 2019.",
-    "[9] B. Del Monte et al., “Rhino: Efficient management of very large distributed state for stream processing engines,” SIGMOD, 2020.",
-    "[10] Z. Zvara et al., “System-aware dynamic partitioning for batch and streaming workloads,” arXiv:2105.15023, 2021.",
-    "[11] R. Gu et al., “Meces: Latency-efficient rescaling via prioritized state migration,” USENIX ATC, 2022.",
-    "[12] E. Zapridou, I. Mytilinis, A. Ailamaki, “Dalton: Learned partitioning for distributed data streams,” PVLDB 16(3), 2022.",
-    "[13] “An adaptive load balancing strategy for stateful join operator in skewed data stream environments (Aj-Stream),” FGCS, 2023.",
-    "[14] S. Chen, D. Zuo, Z. Zhang, “FlexSP: (1+β)-choice based flexible stream partitioning for stateful operators,” ICPP, 2024.",
-    "[15] G. Liu et al., “Adaptive key partitioning in distributed stream processing (FlexD),” CCF Trans. HPC 6(2), 2024.",
+  const refs = [
+    "[1] M. A. U. Nasir et al., “The power of both choices,” ICDE, 2015.",
+    "[2] M. A. U. Nasir et al., “When two choices are not enough,” ICDE, 2016.",
+    "[3] N. R. Katsipoulakis et al., “A holistic view of stream partitioning costs,” PVLDB 10(11), 2017.",
+    "[4] E. Zapridou et al., “Dalton: Learned partitioning for distributed data streams,” PVLDB 16(3), 2022.",
+    "[5] S. Chen et al., “FlexSP: (1+β)-choice based flexible stream partitioning,” ICPP, 2024.",
+    "[6] Sun et al., “Skewness-aware stream partitioning (Sa-Stream),” IEEE TSC 19(4), 2026.",
+    "[7] Sun et al., “A popularity-aware discriminative grouping strategy (Pd-Stream),” IEEE TMC 25(6), 2026.",
+    "[8] M. A. U. Nasir, R. Sadraei, “CheckCo: Checkpoint-coordinated load balancing for skewed event streams,” arXiv:2611.22476, 2026.",
+    "[9] M. Hoffmann et al., “Megaphone: Latency-conscious state migration,” PVLDB 12(9), 2019.",
+    "[10] R. Gu et al., “Meces: Latency-efficient rescaling via prioritized state migration,” USENIX ATC, 2022.",
+    "[11] Y. Zhang et al., “Fugue: Online elasticity for distributed stateful stream processing,” PVLDB 19(11), 2026.",
+    "[12] D. V. Lindley, “The theory of queues with a single server,” Proc. Cambridge Phil. Soc., 1952.",
+    "[13] R. L. Graham, “Bounds on multiprocessing timing anomalies,” SIAM J. Appl. Math., 1969.",
+    "[14] Apache Flink docs, “Performance tuning: local-global and split-distinct aggregation.”",
+    "[15] Data: NYC TLC Trip Records; Wikimedia EventStreams; Bluesky Jetstream.",
   ];
-  const refs2 = [
-    "[16] J. Tan, L. Yang, Y. Guo, “A distributed skewed stream processing system based on scoring high-frequency key perception,” J. Supercomputing 81, 2025.",
-    "[17] M. M. Qureshi, H. Chen, “CAG: Aggregation cost aware deterministic distributed stream processing for skewed data,” SSRN preprint, 2025.",
-    "[18] V. Q. Ngo, M. Papatriantafilou, “Cuckoo Heavy Keeper and the balancing act of maintaining heavy hitters in stream processing,” PVLDB 18(9), 2025.",
-    "[19] “Disaggregated state management in Apache Flink 2.0,” PVLDB 18(12), 2025.",
-    "[20] Tan et al., “Adaptive sampling-driven workload balancing for distributed data stream processing (ASWB),” ETRI J., 2026.",
-    "[21] “StreamShield: A production-proven resiliency solution for Apache Flink at ByteDance,” arXiv:2602.03189, 2026.",
-    "[22] M. A. U. Nasir, R. Sadraei, “CheckCo: Checkpoint-coordinated load balancing for skewed event streams at scale,” arXiv:2611.22476, 2026.",
-    "[23] Y. Zhang, Y. Mao, H.-A. Jacobsen, “Fugue: Online elasticity for distributed stateful stream processing,” PVLDB 19(11), 2026.",
-    "[24] Sun et al., “Skewness-aware stream partitioning: A key splitting suppression method for distributed stream processing (Sa-Stream),” IEEE Trans. Services Computing 19(4), 2026.",
-    "[25] Sun et al., “A popularity-aware discriminative grouping strategy in distributed stream computing systems (Pd-Stream),” IEEE Trans. Mobile Computing 25(6), 2026.",
-    "[26] S. Henning et al., “ShuffleBench: A benchmark for large-scale data shuffling operations with distributed stream processing frameworks,” ICPE, 2024.",
-    "[27] D. V. Lindley, “The theory of queues with a single server,” Math. Proc. Cambridge Phil. Soc., 1952.",
-    "[28] R. L. Graham, “Bounds on multiprocessing timing anomalies,” SIAM J. Appl. Math., 1969.",
-    "[29] Apache Flink documentation, “Performance tuning: local-global and split-distinct aggregation.”",
-    "[30] Data: NYC TLC Trip Record Data; Wikimedia EventStreams; Bluesky Jetstream.",
-  ];
-  [[refs1, "References (1/2)"], [refs2, "References (2/2)"]].forEach(([refs, t]) => {
+  {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "References" });
-    s.addText(t, { placeholder: "title" });
-    text(s, refs.map((r, i) => ({ text: r, options: { breakLine: i < refs.length - 1, paraSpaceAfter: 3 } })), 0.67, 2.1, 12.0, 4.9, { fontSize: 13 });
-    s.addNotes("Full bibliographic details for [24] and [25] are in the paper's bibliography; related-work statements marked for verification await full-text reading.");
-  });
+    s.addText("Key References", { placeholder: "title" });
+    const col = (r, x) => text(s, r.map((t, i) => ({ text: t, options: { breakLine: i < r.length - 1, paraSpaceAfter: 6 } })), x, 2.1, 5.85, 4.8, { fontSize: 12.5 });
+    col(refs.slice(0, 8), 0.67); col(refs.slice(8), 6.82);
+    s.addNotes("The full bibliography (30 entries, verified) is in the paper.");
+  }
 
-  await pres.writeFile({ fileName: "PACE_final.pptx" });
-  await applyTheme("PACE_final.pptx", THEME);
+  await pres.writeFile({ fileName: "PACE_final_review.pptx" });
+  await applyTheme("PACE_final_review.pptx", THEME);
   console.log("written");
 }
 main().catch((e) => { console.error(e); process.exit(1); });

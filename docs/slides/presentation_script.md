@@ -1,32 +1,27 @@
-# PACE: presentation and demo script (about 15 min + 4 min demo)
+# PACE: presentation and demo script (about 12 min + 4 min demo)
 
 ## Slides
 
-| # | Slide | Say (about 30 s each unless noted) |
+| # | Slide | Say (about 40 s each unless noted) |
 |---|---|---|
 | 1 | Title | Same topic as our proposal: routing keyed streams when a few keys carry most of the traffic. Today: what we built (PACE, then PACE-2), how we tested it, and what the results show, losses included. |
-| 2 | Introduction | Engines send every record of a key to one worker. On our real Wikimedia recording, the busiest of 16 workers carries 7.6× the average load; even data spread evenly by chance would show about 1.4×. The busiest worker sets the latency. |
+| 2 | Introduction | Engines send every record of a key to one worker. On our real Wikimedia recording, the busiest of 16 workers carries 7.6× the average load; data spread evenly by chance would show about 1.4×. The busiest worker sets the latency. |
 | 3 | Background | Four options: hashing (hot keys overload one worker), shuffling (balanced, but every key is on every worker), key splitting (the middle ground), and migrating state (expensive). We work on splitting. |
-| 4–7 | Literature I–IV (≈1 min total) | Splitting works, but existing methods balance tuple counts, react only after skew appears, and don't target latency. Closest work: Sa-Stream, Pd-Stream and CheckCo. CheckCo turned out to be our strongest rival. |
-| 8 | Synthesis | Our row shows what we delivered: a p99 target and a head-to-head comparison with Flink's own skew fixes. Forecasting was tried and gave no gain. |
-| 9 | Gap and claims | Four claims: fewest splits under a latency target, loads weighted by cost, re-planning without moving state, and an open study. The forecasting claim is withdrawn because it never beat EWMA. |
-| 10 | Scenarios | Taxi, Wikimedia and Bluesky are our real test workloads; Zipf is synthetic. |
-| 11 | Problem | Each window: minimise the number of pieces keys are split into, subject to every worker staying under a cap C. C comes from the p99 target. |
-| 12 | Objectives | Three objectives met, two changed or partly met: latency is simulated, and we split less than D-Choices/PKG but more than CheckCo. |
-| 13 | Architecture | The same traces feed both a simulator, which scores latency, and a Flink job, which proves the results are exact and that routing matches the simulator. |
-| 14 | Policies | 11 partitioners: industry defaults, literature baselines (starred = our reimplementation), and our three. |
-| 15 | **PACE** (1 min) | Six steps per window: track hot keys → forecast → weigh by cost → turn the target into a cap → plan the fewest pieces → switch at the window boundary. A controller adjusts the cap from the p99 we observe. Partial results by (route, key, window) are merged later, so results are exact with no state migration. |
-| 16 | Planner (1 min) | A queueing formula turns the target T into a utilisation cap; piece size comes from the spare capacity; pieces go on the least-loaded worker; a repair loop fixes any worker still over the cap. The Java and Python versions agree bit-for-bit. |
-| 17 | **PACE-2** | Five fixes for where PACE lost: holder choice, drain-aware plan, escalation, least-loaded placement, pooled margin. Tuned only on held-out data, frozen, then run once on fresh data. |
-| 18 | Evaluation | Metric: SLO attainment and the number of extra partial results. The scoring rule was fixed before the runs: among policies that reach 0.9 attainment, fewest extra partials wins. |
-| 19 | **Headline** (1 min) | PACE-2 wins 16 of 35 fresh cells, the most of any policy but not a majority. It meets the target in 34 of 35 cells. |
-| 20 | Wins / losses | PACE-2 wins at high parallelism and on Wikimedia. It loses at small scale and on the low-skew Bluesky data to CheckCo, which needs almost no splits there, and on taxi data to PACE-lazy. |
-| 21 | Cost table | Round-robin always meets the target but needs about 80× more partials. CheckCo is cheapest but misses the target in 20 cells. PACE-2 sits in between. |
-| 22 | Uneven cost | When keys cost different amounts, count-based methods collapse to near 0 attainment; PACE keeps 0.85. On real taxi data it needs about 15% of PKG's and D-Choices' partials. |
-| 23 | Ablation | Placement and escalation matter most, holder choice helps on both datasets, and the drain-aware plan does nothing measurable. |
-| 24 | Gates | Flink results are exact and routing differs from the simulator by 0.8%. Two gates pass, G2 fails, G3 partly passes, G1 was not measured. Failures are reported. |
-| 25 | Outcomes | Deliverables: the algorithm, Flink testbed, simulator, real traces, paper draft and dashboard. The finding: at scale, PACE-2 is the cheapest policy that meets the target. |
-| 26 | Limits / future | Latency is simulated and the baselines are our reimplementations. Next: run closed-loop PACE-2 in Flink, and add Sa-Stream and Pd-Stream. → switch to the demo. |
+| 4 | Related work | Splitting works, and merge cost has been modelled before. What is missing is a latency target and a comparison with Flink's own fixes. Closest work: Sa-Stream, Pd-Stream, CheckCo; CheckCo* became our strongest rival. |
+| 5 | Gap and claims | Fewest splits under a latency target, loads weighted by cost, re-planning without moving state, and an open study. The forecasting claim is withdrawn: it never beat EWMA. |
+| 6 | Problem | Each window: minimise the number of pieces keys are split into, subject to every worker staying under a cap C derived from the p99 target. |
+| 7 | Architecture | The same traces feed a simulator, which scores every policy, and a Flink job, which proves results are exact, checks routing and measures real latency. |
+| 8 | **PACE** (1 min) | Six steps per window: track → forecast → weigh by cost → turn the target into a cap → plan the fewest pieces → switch at the window boundary. Partials merge exactly downstream, so no state moves. |
+| 9 | Planner (1 min) | A queueing formula turns T into a cap; pieces go on the least-loaded worker; a repair loop fixes any worker still over. Java and Python agree bit-for-bit. |
+| 10 | **PACE-2** | Five fixes for where PACE lost: holder choice, drain-aware plan, escalation, LPT placement, pooled margin. Tuned only on held-out data, frozen, then run once on fresh data. |
+| 11 | Evaluation | SLO attainment and extra partial results. Rule fixed before the runs: among policies reaching 0.9, fewest extra partials wins. |
+| 12 | **Result 1** (1 min) | Fresh data: PACE-2 wins 16 of 35 cells, the most but not a majority (CheckCo* 13). It meets the target in 34 of 35. It wins at scale and on Wikimedia; CheckCo* wins small P and low-skew Bluesky; PACE-lazy wins taxi. |
+| 13 | **Result 2** | A second, larger benchmark declared up front: 5 seeds, new recordings. PACE-2 leads on the new streams, ties CheckCo* on synthetic, trails PACE-lazy on taxi. Never a majority, but it meets the target in more cells than any splitter. |
+| 14 | Result 3: drift | When the hot keys change, PACE-2 is back under the target in 2 windows; PACE and CheckCo* need 5–19. Escalation is why. |
+| 15 | Result 4: Flink | In a real Flink job PACE-2 has the highest throughput and the lowest p99 under load on both traces, with about hash's number of partials. One machine, not a cluster. |
+| 16 | Correctness + optimum | Results are exact; routing matches the simulator. Against the exact optimum, PACE uses a median 3 extra pieces, and all of that comes from its piece-count rule: a concrete fix for the small-P losses. |
+| 17 | Outcomes / limits | Deliverables, the stated limitations, and next steps. Finding: most target-meeting splitter, most wins, never a majority. → switch to the demo. |
+| 18 | References | Skip; full list in the paper. |
 
 ## Demo (`cd web && npm run dev`, open localhost:3000; ←/→ switch tabs)
 
@@ -41,7 +36,8 @@
 
 ## Likely questions (one line each)
 
-- **Why simulated latency?** We had no cluster and one day. The simulator's routing matches Flink within 0.8%, and Flink proves the results are exact.
+- **Is the latency real?** The main study uses a simulator whose routing matches Flink within 1 %. We also measured hash, round-robin and PACE-2 in a real Flink job on one machine (slide 15); a cluster run is future work.
+- **How far from optimal?** Median 3 extra pieces on 1,620 small instances, all from the piece-count rule (slide 16).
 - **Is PACE-2 tuned on the test data?** No. It was tuned on a held-out seed and the tuning half of the data, frozen, then run once on fresh data.
 - **Why not a majority?** CheckCo is cheaper at small scale. Fixing the piece-count rule is future work.
 - **Is it novel?** We claim the formulation (fewest splits under an SLO) and the study, not forecasting or cost-awareness alone.
