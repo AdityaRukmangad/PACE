@@ -364,6 +364,47 @@ class CheckCoPolicy(Policy):
         return res
 
 
+def route_records(
+    keys, sizes, table, hash_worker, cost_weight, num_sources, num_workers,
+    escalate_threshold, escalate, holder_choice=True,
+) -> list[int]:  # fmt: skip
+    """PACE-2's per-record router (C holder choice, E escalation) for one window.
+
+    Record (or unit) ``i`` arrives at source ``i % num_sources``. Each source keeps its own
+    cost-weighted send counts and per-key counts, reset every window. A split key's record goes
+    to the holder with the lowest local load (ties: first in plan order); a single-holder key goes
+    to its planned or hash worker unless E is on and its local count x ``num_sources`` exceeds
+    ``escalate_threshold``, in which case it goes to the source's least-loaded worker (ties: lowest
+    index). Returns the chosen worker per record. The Flink router (java/job Routers.pace2)
+    implements the same rule; tests/golden/pace2_router.tsv pins the two together.
+    """
+    source_load = [[0.0] * num_workers for _ in range(num_sources)]
+    source_key_count = [dict() for _ in range(num_sources)]
+    rotation = [dict() for _ in range(num_sources)]
+    out = []
+    for i, (k, sz) in enumerate(zip(keys, sizes, strict=True)):
+        holders = table.get(k)
+        src = i % num_sources
+        loc = source_load[src]
+        if holders and len(holders) > 1:
+            if holder_choice:
+                w = min(holders, key=lambda x: loc[x])
+            else:
+                r = rotation[src].get(k, 0)
+                rotation[src][k] = r + 1
+                w = holders[(r + src) % len(holders)]
+        else:
+            w = holders[0] if holders else int(hash_worker[k])
+            if escalate:
+                seen = source_key_count[src].get(k, 0) + sz
+                source_key_count[src][k] = seen
+                if seen * num_sources > escalate_threshold:
+                    w = min(range(num_workers), key=lambda x: loc[x])
+        loc[w] += cost_weight[k] * sz
+        out.append(w)
+    return out
+
+
 def _route_with_table(table, hw, key_idx, count) -> EpochResult:
     ks, ws, cs = [], [], []
     for k, c in zip(key_idx.tolist(), count.tolist(), strict=True):
@@ -636,34 +677,17 @@ class PacePolicy(Policy):
         size[last] = count - (n_units - 1) * unit
         order = np.random.default_rng([self.ctx.seed, e, 7]).permutation(unit_key.size)
         unit_key, size = unit_key[order].tolist(), size[order].tolist()
-        num_sources, num_workers = self.ctx.sources, self.num_workers
-        source_load = [[0.0] * num_workers for _ in range(num_sources)]
-        source_key_count = [dict() for _ in range(num_sources)]
-        rotation = [dict() for _ in range(num_sources)]
+        num_workers = self.num_workers
         escalate_threshold = (
             self.cfg.escalate * self._records_per_worker if escalate else float("inf")
         )
         cost_weight = self.cost_table if self.cfg.cost else np.ones(len(self.cost_table))
+        workers = route_records(
+            unit_key, size, self.routing_table, self.hash_worker, cost_weight,
+            self.ctx.sources, num_workers, escalate_threshold, escalate, self.cfg.holder_choice,
+        )  # fmt: skip
         sent: dict[int, int] = {}  # key index × P + worker -> records
-        for i, (k, sz) in enumerate(zip(unit_key, size, strict=True)):
-            holders = self.routing_table.get(k)
-            src = i % num_sources
-            loc = source_load[src]
-            if holders and len(holders) > 1:
-                if self.cfg.holder_choice:
-                    w = min(holders, key=lambda x: loc[x])
-                else:
-                    r = rotation[src].get(k, 0)
-                    rotation[src][k] = r + 1
-                    w = holders[(r + src) % len(holders)]
-            else:
-                w = holders[0] if holders else int(self.hash_worker[k])
-                if escalate:
-                    seen = source_key_count[src].get(k, 0) + sz
-                    source_key_count[src][k] = seen
-                    if seen * num_sources > escalate_threshold:
-                        w = min(range(num_workers), key=lambda x: loc[x])
-            loc[w] += cost_weight[k] * sz
+        for k, sz, w in zip(unit_key, size, workers, strict=True):
             sent[k * num_workers + w] = sent.get(k * num_workers + w, 0) + sz
         kw = np.fromiter(sent.keys(), dtype=np.int64, count=len(sent))
         cnt = np.fromiter(sent.values(), dtype=np.int64, count=len(sent))

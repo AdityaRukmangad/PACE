@@ -44,19 +44,34 @@ public final class Stages {
     private final int p;
     private final long epochMs;
     private final Map<Long, Map<String, int[]>> tables;
+    private final Map<Long, Double> threshold;
+    private final Map<String, Double> cost;
     private transient Routers.Router router;
     private transient int[] tokens;
 
     public RouteAssigner(String policy, int p, long epochMs, Map<Long, Map<String, int[]>> tables) {
+      this(policy, p, epochMs, tables, Map.of(), Map.of());
+    }
+
+    public RouteAssigner(
+        String policy,
+        int p,
+        long epochMs,
+        Map<Long, Map<String, int[]>> tables,
+        Map<Long, Double> threshold,
+        Map<String, Double> cost) {
       this.policy = policy;
       this.p = p;
       this.epochMs = epochMs;
       this.tables = tables;
+      this.threshold = threshold;
+      this.cost = cost;
     }
 
     @Override
     public void open(OpenContext ctx) {
       int src = getRuntimeContext().getTaskInfo().getIndexOfThisSubtask();
+      int sources = getRuntimeContext().getTaskInfo().getNumberOfParallelSubtasks();
       tokens = WorkerTokens.tokens(p);
       router =
           switch (policy) {
@@ -64,6 +79,7 @@ public final class Stages {
             case "shuffle" -> Routers.shuffle(p, src);
             case "pkg" -> Routers.pkg(p);
             case "plan" -> Routers.plan(p, epochMs, tables);
+            case "pace2" -> Routers.pace2(p, sources, epochMs, tables, threshold, cost);
             default -> throw new IllegalArgumentException("unknown policy " + policy);
           };
     }

@@ -28,7 +28,9 @@ import org.apache.flink.util.CloseableIterator;
  *
  * Output lines: "R\tkey\twindowEnd\tcount\tsum\tdistinct\tp50\tp99" and
  * "C\tsubtask\twindowEnd\trecords\tkeys". Usage: PaceJob trace.tsv out.tsv policy P S windowMs
- * [oooMs] [plan.tsv] with policy ∈ {single, hash, shuffle, pkg, plan}.
+ * [oooMs] [plan.tsv] [epochs.tsv [cost.tsv]] with policy ∈ {single, hash, shuffle, pkg, plan,
+ * pace2}. pace2 reads the plan's holders plus, per epoch, its escalation threshold
+ * ("epochStart\tthreshold") and optional per-key cost weights ("key\tweight").
  */
 public final class PaceJob {
   private PaceJob() {}
@@ -39,7 +41,20 @@ public final class PaceJob {
       int sources,
       long windowMs,
       long oooMs,
-      Map<Long, Map<String, int[]>> plan) {}
+      Map<Long, Map<String, int[]>> plan,
+      Map<Long, Double> threshold,
+      Map<String, Double> cost) {
+    /** Without PACE-2 inputs (every policy but pace2). */
+    public Config(
+        String policy,
+        int p,
+        int sources,
+        long windowMs,
+        long oooMs,
+        Map<Long, Map<String, int[]>> plan) {
+      this(policy, p, sources, windowMs, oooMs, plan, Map.of(), Map.of());
+    }
+  }
 
   public static DataStream<String> build(
       StreamExecutionEnvironment env, DataStream<String> lines, Config c) {
@@ -63,7 +78,9 @@ public final class PaceJob {
     SingleOutputStreamOperator<Partial> partials =
         events
             .rebalance()
-            .map(new Stages.RouteAssigner(c.policy(), c.p(), c.windowMs(), c.plan()))
+            .map(
+                new Stages.RouteAssigner(
+                    c.policy(), c.p(), c.windowMs(), c.plan(), c.threshold(), c.cost()))
             .setParallelism(c.sources())
             .keyBy(r -> r.token, Types.INT)
             .process(new Stages.PartialAgg(c.windowMs()))
@@ -97,6 +114,19 @@ public final class PaceJob {
     return out;
   }
 
+  /** Two-column TSV "key\tvalue" (epoch thresholds or per-key cost weights). */
+  static <K> Map<K, Double> readPairs(Path file, java.util.function.Function<String, K> key)
+      throws IOException {
+    Map<K, Double> out = new HashMap<>();
+    for (String line : Files.readAllLines(file)) {
+      if (!line.isBlank()) {
+        String[] t = line.split("\t");
+        out.put(key.apply(t[0]), Double.parseDouble(t[1]));
+      }
+    }
+    return out;
+  }
+
   @SuppressWarnings("deprecation")
   public static void main(String[] args) throws Exception {
     Path trace = Path.of(args[0]);
@@ -108,7 +138,9 @@ public final class PaceJob {
             Integer.parseInt(args[4]),
             Long.parseLong(args[5]),
             args.length > 6 ? Long.parseLong(args[6]) : 0L,
-            args.length > 7 ? readPlan(Path.of(args[7])) : Map.of());
+            args.length > 7 ? readPlan(Path.of(args[7])) : Map.of(),
+            args.length > 8 ? readPairs(Path.of(args[8]), Long::parseLong) : Map.of(),
+            args.length > 9 ? readPairs(Path.of(args[9]), k -> k) : Map.of());
     Configuration conf = new Configuration();
     conf.setString("taskmanager.memory.process.size", "3g");
     StreamExecutionEnvironment env =

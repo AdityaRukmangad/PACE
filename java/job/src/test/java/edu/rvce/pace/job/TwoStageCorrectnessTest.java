@@ -19,8 +19,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * Prop 4, empirically: two-stage aggregation under any routing (hash, shuffle, PKG, a random split
- * plan) gives the single-stage result exactly for count, sum and HLL, and t-digest quantiles within
- * tolerance. Also checks that the reported per-subtask counts add up.
+ * plan, PACE-2's per-record router) gives the single-stage result exactly for count, sum and HLL,
+ * and t-digest quantiles within tolerance. Also checks that the reported per-subtask counts add up.
  */
 class TwoStageCorrectnessTest {
   private static final int P = 4;
@@ -36,6 +36,7 @@ class TwoStageCorrectnessTest {
 
   private static List<String> lines;
   private static Map<Long, Map<String, int[]>> plan;
+  private static Map<Long, Double> threshold;
 
   @BeforeAll
   static void data() {
@@ -49,7 +50,9 @@ class TwoStageCorrectnessTest {
           i + "\t" + t + "\tk" + k + "\t1.0\t" + (1 + r.nextInt(100)) + "\t0\t" + r.nextInt(3000));
     }
     plan = new HashMap<>();
+    threshold = new HashMap<>();
     for (long e = 0; e < 5_000; e += WINDOW) {
+      threshold.put(e, 300.0); // PACE-2 escalation: ~2 000 records per worker per window
       Map<String, int[]> tab = new HashMap<>();
       tab.put("k0", new int[] {(int) (e / WINDOW) % P, 3, 1});
       tab.put("k1", new int[] {2});
@@ -60,7 +63,8 @@ class TwoStageCorrectnessTest {
   private static List<String> run(String policy) throws Exception {
     StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
     env.setParallelism(P);
-    PaceJob.Config c = new PaceJob.Config(policy, P, 3, WINDOW, 0, plan);
+    PaceJob.Config c =
+        new PaceJob.Config(policy, P, 3, WINDOW, 0, plan, threshold, Map.of("k0", 2.0, "k7", 0.5));
     List<String> out = new ArrayList<>();
     try (CloseableIterator<String> it =
         PaceJob.build(env, env.fromData(lines), c).executeAndCollect()) {
@@ -84,7 +88,7 @@ class TwoStageCorrectnessTest {
   void everyRoutingGivesTheSingleStageResult() throws Exception {
     TreeMap<String, String[]> want = results(run("single"));
     assertTrue(want.size() > 1000);
-    for (String policy : List.of("hash", "shuffle", "pkg", "plan")) {
+    for (String policy : List.of("hash", "shuffle", "pkg", "plan", "pace2")) {
       List<String> out = run(policy);
       TreeMap<String, String[]> got = results(out);
       assertEquals(want.keySet(), got.keySet(), policy + ": (key, window) set");

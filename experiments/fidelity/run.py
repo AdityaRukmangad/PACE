@@ -8,6 +8,9 @@ counts Flink's partial-stage subtasks actually received (side output of PartialA
     (simulator: even split; Flink: round-robin per source subtask);
   * PKG / shuffle: the simulator models S sources with local state; Flink's interleaving of
     records across sources differs, so agreement is statistical.
+  * PACE-2 (opt-in, --policies): Flink replays the plan's holders and escalation thresholds and
+    makes the per-record choices itself (Routers.pace2); the simulator deals records to sources
+    in random order, so agreement is statistical as for PKG.
 Counts are hardware-independent; this checks the routing model, not latency.
 Output: experiments/results/e0_fidelity/{summary.csv, per_epoch.parquet, meta.json}.
 """
@@ -28,6 +31,7 @@ from experiments.sim.run import _meta
 from ingest.zipf_gen import ZipfConfig, write_trace
 from sim.data import from_frame
 from sim.evaluate import EvalConfig, evaluate
+from sim.policies import PRESETS
 
 JAVA = Path("java")
 OUT = Path("experiments/results/e0_fidelity")
@@ -37,6 +41,7 @@ SIM_TO_FLINK = {
     "pkg": "pkg",
     "pace": "plan",
     "checkco": "plan",
+    "pace2": "pace2",  # plan replay + PACE-2's per-record router in Flink (T09)
 }
 
 
@@ -65,10 +70,19 @@ def prepare(cfg: ZipfConfig, work: Path, epoch_ms: int):
 
 
 def simulate(ec, policy, p, epoch_s, sources):
-    loads, tables = [], []
+    """Simulated per-epoch loads plus what Flink needs to replay the policy: table rows
+    (epoch, key, workers) and, for PACE-2, the escalation threshold per epoch."""
+    loads, tables, thresholds = [], [], []
 
     def hook(e, start, pol, res):
         loads.append(res.loads(p))
+        if policy == "pace2":  # the plan's holders, not the per-record outcome
+            for k, ws in pol.routing_table.items():
+                tables.append((start, ec.keys[k], ",".join(map(str, ws))))
+            thr = float(pol.cfg.escalate * pol._records_per_worker)
+            if np.isfinite(thr):  # no entry: no escalation, as an infinite threshold in Python
+                thresholds.append((start, thr))
+            return
         hw = pol.hash_worker[res.key_idx]
         moved = np.unique(res.key_idx[res.worker != hw])
         for k in moved.tolist():
@@ -77,21 +91,26 @@ def simulate(ec, policy, p, epoch_s, sources):
             tables.append((start, ec.keys[k], ",".join(map(str, ws.tolist()))))
 
     cfg = EvalConfig(epoch_s=epoch_s, sources=sources, latency=policy.startswith("pace"))
-    evaluate(ec, policy, p, np.ones(len(ec.keys)), cfg, on_epoch=hook)
-    return np.array(loads), tables
+    name, kw = ("pace", PRESETS["pace2"]) if policy == "pace2" else (policy, {})
+    evaluate(ec, name, p, np.ones(len(ec.keys)), cfg, on_epoch=hook, **kw)
+    return np.array(loads), tables, thresholds
 
 
-def flink(cp, tsv, policy, p, sources, epoch_ms, plan_rows, work):
+def flink(cp, tsv, policy, p, sources, epoch_ms, plan_rows, work, thresholds=()):
     out = work / f"flink_{policy}_P{p}.tsv"
     mods = ("java.util", "java.lang", "java.lang.reflect", "java.io", "java.nio", "java.time",
             "java.util.concurrent")  # fmt: skip
     opens = [f"--add-opens=java.base/{m}=ALL-UNNAMED" for m in mods]
     args = ["java", "-Xmx3g", *opens, "-cp", cp, "edu.rvce.pace.job.PaceJob", str(tsv), str(out),
             SIM_TO_FLINK[policy], str(p), str(sources), str(epoch_ms), "0"]  # fmt: skip
-    if SIM_TO_FLINK[policy] == "plan":
+    if SIM_TO_FLINK[policy] in ("plan", "pace2"):
         plan = work / f"plan_{policy}_P{p}.tsv"
         plan.write_text("".join(f"{a}\t{b}\t{c}\n" for a, b, c in plan_rows), encoding="utf-8")
         args.append(str(plan))
+    if SIM_TO_FLINK[policy] == "pace2":
+        thr = work / f"epochs_{policy}_P{p}.tsv"
+        thr.write_text("".join(f"{a}\t{b!r}\n" for a, b in thresholds), encoding="utf-8")
+        args.append(str(thr))
     t0 = time.time()
     r = subprocess.run(args, capture_output=True, text=True)
     if r.returncode:
@@ -118,8 +137,8 @@ def run(ps=(4, 8, 16), policies=("hash", "pace", "checkco", "pkg", "shuffle"), s
     rows, per_epoch = [], []
     for p in ps:
         for pol in policies:
-            sim, tables = simulate(ec, pol, p, epoch_s, sources)
-            fl, wall = flink(cp, tsv, pol, p, sources, epoch_ms, tables, work)
+            sim, tables, thr = simulate(ec, pol, p, epoch_s, sources)
+            fl, wall = flink(cp, tsv, pol, p, sources, epoch_ms, tables, work, thr)
             m = np.zeros_like(sim)
             idx = ((fl.window_end - epoch_ms - ec.epoch_start[0]) // epoch_ms).to_numpy()
             np.add.at(m, (idx, fl.subtask.to_numpy()), fl.records.to_numpy())
@@ -153,9 +172,11 @@ def run(ps=(4, 8, 16), policies=("hash", "pace", "checkco", "pkg", "shuffle"), s
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--P", type=int, nargs="+", default=[4, 8, 16])
+    ap.add_argument("--policies", nargs="+", default=["hash", "pace", "checkco", "pkg", "shuffle"],
+                    choices=list(SIM_TO_FLINK))  # fmt: skip
     ap.add_argument("--out", type=Path, default=OUT, help="keeps the stored E0 results intact")
     a = ap.parse_args(argv)
-    print(run(tuple(a.P), out=a.out).to_string())
+    print(run(tuple(a.P), tuple(a.policies), out=a.out).to_string())
 
 
 if __name__ == "__main__":

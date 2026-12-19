@@ -63,6 +63,125 @@ public final class Routers {
   }
 
   /**
+   * PACE-2's per-record routing (C holder choice, E in-window escalation) over a replayed plan.
+   * Mirrors sim.policies.route_records; tests/golden/pace2_router.tsv pins the two together.
+   *
+   * <p>The plan (holders per key) and the escalation threshold per epoch come from the simulator's
+   * PACE-2 on the same trace: this is plan replay with in-band per-record decisions, not a live
+   * forecaster or SLO controller. Each source subtask keeps its own cost-weighted send counts and
+   * per-key counts per event-time epoch (a late record uses the state of its own epoch). A split
+   * key's record goes to the holder with the lowest local load (ties: first in plan order). A
+   * single-holder key goes to its planned or hash worker, unless its local count times the number
+   * of sources exceeds the epoch's threshold; then it goes to the least-loaded worker (ties: lowest
+   * index).
+   *
+   * @param threshold per epoch start: escalation threshold in records (escalate × forecast records
+   *     per worker); epochs without an entry do not escalate
+   * @param cost per key: cost weight of one record (keys without an entry weigh 1)
+   */
+  public static Router pace2(
+      int p,
+      int sources,
+      long epochMs,
+      Map<Long, Map<String, int[]>> tables,
+      Map<Long, Double> threshold,
+      Map<String, Double> cost) {
+    return new Pace2Router(p, sources, epochMs, tables, threshold, cost);
+  }
+
+  /** Per-source state of {@link #pace2}; package-private for tests. */
+  static final class Pace2Router implements Router {
+    private static final int KEEP_EPOCHS = 4; // late records older than this start fresh state
+    private final int p;
+    private final int sources;
+    private final long epochMs;
+    private final Map<Long, Map<String, int[]>> tables;
+    private final Map<Long, Double> threshold;
+    private final Map<String, Double> cost;
+    private final java.util.TreeMap<Long, EpochState> states = new java.util.TreeMap<>();
+    private long escalations;
+
+    Pace2Router(
+        int p,
+        int sources,
+        long epochMs,
+        Map<Long, Map<String, int[]>> tables,
+        Map<Long, Double> threshold,
+        Map<String, Double> cost) {
+      this.p = p;
+      this.sources = sources;
+      this.epochMs = epochMs;
+      this.tables = tables;
+      this.threshold = threshold;
+      this.cost = cost;
+    }
+
+    /** Send counts and per-key counts of one source in one epoch. */
+    private static final class EpochState implements Serializable {
+      final double[] load;
+      final Map<String, Long> seen = new HashMap<>();
+
+      EpochState(int p) {
+        load = new double[p];
+      }
+    }
+
+    private EpochState state(long epoch) {
+      EpochState s = states.get(epoch);
+      if (s == null) {
+        s = new EpochState(p);
+        states.put(epoch, s);
+        while (states.size() > KEEP_EPOCHS) {
+          states.pollFirstEntry();
+        }
+      }
+      return s;
+    }
+
+    /** Records this source spread because of escalation (E), for reporting. */
+    long escalations() {
+      return escalations;
+    }
+
+    @Override
+    public int route(String key, long t) {
+      long epoch = Math.floorDiv(t, epochMs) * epochMs;
+      EpochState s = state(epoch);
+      Map<String, int[]> tab = tables.get(epoch);
+      int[] holders = tab == null ? null : tab.get(key);
+      int w;
+      if (holders != null && holders.length > 1) {
+        w = holders[0];
+        for (int h : holders) {
+          if (s.load[h] < s.load[w]) {
+            w = h;
+          }
+        }
+      } else {
+        w = holders != null ? holders[0] : WorkerTokens.hashWorker(key, p);
+        Double thr = threshold.get(epoch);
+        if (thr != null) {
+          long seen = s.seen.merge(key, 1L, Long::sum);
+          if ((double) seen * sources > thr) {
+            int best = 0;
+            for (int i = 1; i < p; i++) {
+              if (s.load[i] < s.load[best]) {
+                best = i;
+              }
+            }
+            if (best != w) {
+              escalations++;
+            }
+            w = best;
+          }
+        }
+      }
+      s.load[w] += cost.getOrDefault(key, 1.0);
+      return w;
+    }
+  }
+
+  /**
    * Plan replay: per epoch, the keys the planner split or moved and their workers (computed by the
    * simulator's policy on the same trace). Pieces of a key are used round-robin per source subtask;
    * all other keys go to their hash worker.
