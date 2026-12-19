@@ -13,11 +13,10 @@ import glob
 import json
 import re
 
+import matplotlib.pyplot as plt
 import pandas as pd
 
 from analysis.figures import RES, TAB_MD, TAB_TEX
-import matplotlib.pyplot as plt
-
 from analysis.style import FULL_W, TEXT2, setup, style
 
 FRESH = {"fresh_w2": "W2 wiki", "fresh_w3": "W3 likes", "fresh_w4_grid": "W4 (synthetic)",

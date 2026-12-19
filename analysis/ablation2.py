@@ -67,8 +67,9 @@ def write_table(s: pd.DataFrame):
     cols = ["data", "policy", "att_mean", "att_min", "met", "cells", "fan_mean", "d_att",
             "p_att", "d_fan", "p_fan"]  # fmt: skip
     TAB_MD.mkdir(parents=True, exist_ok=True)
-    (TAB_MD / "abl2.md").write_text("PACE-2 ablation on fresh data\n\n"
-                                    + t[cols].to_markdown(index=False, floatfmt=".3g"))
+    (TAB_MD / "abl2.md").write_text(
+        "PACE-2 ablation on fresh data\n\n" + t[cols].to_markdown(index=False, floatfmt=".3g")
+    )
     lines = ["\\begin{tabular}{@{}l" + "r" * 4 + "@{}}", "\\toprule",
              "Variant & Att.\\ mean & Att.\\ min & Met & Partials \\\\"]  # fmt: skip
     for data, g in t.groupby("data", sort=False):
