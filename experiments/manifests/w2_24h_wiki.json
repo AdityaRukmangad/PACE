@@ -1,0 +1,126 @@
+{
+  "id": "w2_24h_wiki",
+  "workload": "W2",
+  "synthetic": false,
+  "epoch_file": "data/epochs/w2_24h_wiki_e10s.parquet",
+  "epoch_file_sha256": "afe00205b856e419b7fd26e7bbb08e8bf12a696d74676ff3d220fcd79452d4d1",
+  "time_basis": "event time, UTC; windows [t, t + window_s)",
+  "window_s": 10,
+  "first_window_utc": "2026-12-17T12:29:50Z",
+  "end_utc": "2026-12-18T12:30:00Z",
+  "duration_s": 86410,
+  "windows_present": 8641,
+  "windows_expected": 8641,
+  "missing_windows": 0,
+  "utc_aligned": true,
+  "events": 3041812,
+  "distinct_keys": 625,
+  "checks": {
+    "utc_aligned": true,
+    "no_missing_windows": true,
+    "events_match_meta": true
+  },
+  "provenance": {
+    "workload": "W2",
+    "source": "Wikimedia EventStreams recentchange",
+    "key": "wiki",
+    "synthetic": false,
+    "n_events": 3041812,
+    "rows_in": 3041812,
+    "dropped": {
+      "missing_event_time": 0,
+      "missing_title": 0,
+      "missing_wiki": 0
+    },
+    "dropped_total_share": 0.0,
+    "duplicates_removed": 0,
+    "out_of_order": {
+      "basis": "exact receive order (file, q)",
+      "fraction": 0.9991600401339727,
+      "lateness_s_max": 86337.743,
+      "lateness_s_p50": 47714.767,
+      "lateness_s_p99": 85571.3472
+    },
+    "prepare": "ingest.recorded_prepare",
+    "prepare_version": 1,
+    "input_files": [
+      "recentchange-20261218T123952Z-s20261218T123952Z.jsonl.gz"
+    ]
+  },
+  "privacy": "public Wikimedia recentchange events; keys are wiki ids or page titles",
+  "used_by": [
+    {
+      "config": "e1_real_24h_w2",
+      "role": "evaluation",
+      "slice_start_utc": "2026-12-17T23:59:50Z",
+      "slice_end_utc": "2026-12-18T12:29:50Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-18T00:29:50Z"
+    },
+    {
+      "config": "e1_real_24h_w2",
+      "role": "evaluation",
+      "slice_start_utc": "2026-12-17T23:59:50Z",
+      "slice_end_utc": "2026-12-18T12:29:50Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-18T00:29:50Z",
+      "cost": "keystats"
+    },
+    {
+      "config": "history/tune_lowrate_s1",
+      "role": "tuning/diagnostic",
+      "slice_start_utc": "2026-12-17T12:29:50Z",
+      "slice_end_utc": "2026-12-18T00:29:50Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-17T12:59:50Z"
+    },
+    {
+      "config": "history/tune_lowrate_s1p",
+      "role": "tuning/diagnostic",
+      "slice_start_utc": "2026-12-17T12:29:50Z",
+      "slice_end_utc": "2026-12-18T00:29:50Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-17T12:59:50Z"
+    },
+    {
+      "config": "history/tune_lowrate_s2p",
+      "role": "tuning/diagnostic",
+      "slice_start_utc": "2026-12-17T12:29:50Z",
+      "slice_end_utc": "2026-12-18T00:29:50Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-17T12:59:50Z"
+    },
+    {
+      "config": "history/tune_v2_w2",
+      "role": "tuning/diagnostic",
+      "slice_start_utc": "2026-12-17T12:29:50Z",
+      "slice_end_utc": "2026-12-18T00:29:50Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-17T12:59:50Z"
+    },
+    {
+      "config": "history/tune_v4_w2",
+      "role": "tuning/diagnostic",
+      "slice_start_utc": "2026-12-17T12:29:50Z",
+      "slice_end_utc": "2026-12-18T00:29:50Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-17T12:59:50Z"
+    },
+    {
+      "config": "history/tune_v5_w2",
+      "role": "tuning/diagnostic",
+      "slice_start_utc": "2026-12-17T12:29:50Z",
+      "slice_end_utc": "2026-12-18T00:29:50Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-17T12:59:50Z"
+    },
+    {
+      "config": "history/tune_v6_w2",
+      "role": "tuning/diagnostic",
+      "slice_start_utc": "2026-12-17T12:29:50Z",
+      "slice_end_utc": "2026-12-18T00:29:50Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-17T12:59:50Z"
+    }
+  ]
+}

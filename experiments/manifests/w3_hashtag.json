@@ -1,0 +1,54 @@
+{
+  "id": "w3_hashtag",
+  "workload": "W3",
+  "synthetic": false,
+  "epoch_file": "data/epochs/w3_hashtag_e10s.parquet",
+  "epoch_file_sha256": "f705e154f47d948ab288c338dc9fca775746bda6f9ed9e1904643baceb77779a",
+  "time_basis": "event time, UTC; windows [t, t + window_s)",
+  "window_s": 10,
+  "first_window_utc": "2026-12-18T06:44:30Z",
+  "end_utc": "2026-12-18T08:44:40Z",
+  "duration_s": 7210,
+  "windows_present": 721,
+  "windows_expected": 721,
+  "missing_windows": 0,
+  "utc_aligned": true,
+  "events": 99999,
+  "distinct_keys": 35932,
+  "checks": {
+    "utc_aligned": true,
+    "no_missing_windows": true,
+    "events_match_meta": true
+  },
+  "provenance": {
+    "workload": "W3",
+    "source": "Bluesky Jetstream",
+    "key": "hashtag",
+    "synthetic": false,
+    "n_events": 99999,
+    "rows_in": 1412090,
+    "dropped": {
+      "missing_event_time": 0,
+      "not_a_post": 1198008,
+      "post_without_tag": 185682
+    },
+    "dropped_total_share": 0.9804343928979107,
+    "duplicates_removed": 787,
+    "out_of_order": {
+      "basis": "exact receive order (file, q)",
+      "fraction": 0.0,
+      "lateness_s_max": null,
+      "lateness_s_p50": null,
+      "lateness_s_p99": null
+    },
+    "prepare": "ingest.recorded_prepare",
+    "prepare_version": 1,
+    "input_files": [
+      "jetstream-20261218T064438Z-s20261218T064437Z.jsonl.gz",
+      "jetstream-20261218T070000Z-s20261218T064437Z.jsonl.gz",
+      "jetstream-20261218T080000Z-s20261218T064437Z.jsonl.gz"
+    ]
+  },
+  "privacy": "Bluesky Jetstream; every DID (incl. the author DID in a like's subject URI) is salted-hashed at record time; no post text kept",
+  "used_by": []
+}

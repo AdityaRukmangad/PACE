@@ -1,0 +1,86 @@
+{
+  "id": "w3_24h_like_subject",
+  "workload": "W3",
+  "synthetic": false,
+  "epoch_file": "data/epochs/w3_24h_like_subject_e10s.parquet",
+  "epoch_file_sha256": "e224f04521ec40798fd003c2a5effe564470d8a5d69cdffa0e14e217f6fd2790",
+  "time_basis": "event time, UTC; windows [t, t + window_s)",
+  "window_s": 10,
+  "first_window_utc": "2026-12-17T12:29:50Z",
+  "end_utc": "2026-12-18T12:30:00Z",
+  "duration_s": 86410,
+  "windows_present": 8637,
+  "windows_expected": 8641,
+  "missing_windows": 4,
+  "utc_aligned": true,
+  "events": 21705646,
+  "distinct_keys": 3254905,
+  "checks": {
+    "utc_aligned": true,
+    "no_missing_windows": false,
+    "events_match_meta": true
+  },
+  "provenance": {
+    "workload": "W3",
+    "source": "Bluesky Jetstream",
+    "key": "like_subject",
+    "synthetic": false,
+    "n_events": 21705646,
+    "rows_in": 25166770,
+    "dropped": {
+      "missing_event_time": 0,
+      "not_a_like": 3442474,
+      "subject_not_a_post": 1258
+    },
+    "dropped_total_share": 0.13693110024430824,
+    "duplicates_removed": 17392,
+    "out_of_order": {
+      "basis": "exact receive order (file, q)",
+      "fraction": 0.0,
+      "lateness_s_max": null,
+      "lateness_s_p50": null,
+      "lateness_s_p99": null
+    },
+    "prepare": "ingest.recorded_prepare",
+    "prepare_version": 1,
+    "input_files": [
+      "jetstream-20261218T123952Z-s20261218T123952Z.jsonl.gz",
+      "jetstream-20261218T130000Z-s20261218T123952Z.jsonl.gz"
+    ]
+  },
+  "privacy": "Bluesky Jetstream; every DID (incl. the author DID in a like's subject URI) is salted-hashed at record time; no post text kept",
+  "used_by": [
+    {
+      "config": "e1_real_24h_w3",
+      "role": "evaluation",
+      "slice_start_utc": "2026-12-17T23:59:50Z",
+      "slice_end_utc": "2026-12-18T12:29:50Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-18T00:29:50Z"
+    },
+    {
+      "config": "history/tune_lowrate_s1",
+      "role": "tuning/diagnostic",
+      "slice_start_utc": "2026-12-17T12:29:50Z",
+      "slice_end_utc": "2026-12-18T00:29:50Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-17T12:59:50Z"
+    },
+    {
+      "config": "history/tune_lowrate_s1p",
+      "role": "tuning/diagnostic",
+      "slice_start_utc": "2026-12-17T12:29:50Z",
+      "slice_end_utc": "2026-12-18T00:29:50Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-17T12:59:50Z"
+    },
+    {
+      "config": "history/tune_lowrate_s2p",
+      "role": "tuning/diagnostic",
+      "slice_start_utc": "2026-12-17T12:29:50Z",
+      "slice_end_utc": "2026-12-18T00:29:50Z",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-17T12:59:50Z"
+    }
+  ]
+}

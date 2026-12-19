@@ -1,0 +1,78 @@
+{
+  "id": "w2_fresh_wiki",
+  "workload": "W2",
+  "synthetic": false,
+  "epoch_file": "data/epochs/w2_fresh_wiki_e10s.parquet",
+  "epoch_file_sha256": "8cb28a73710c5bb86e98d37c30e9b2a041f9b2f8a34f8036708397ceda46281d",
+  "time_basis": "event time, UTC; windows [t, t + window_s)",
+  "window_s": 10,
+  "first_window_utc": "2026-12-15T12:00:00Z",
+  "end_utc": "2026-12-16T12:00:00Z",
+  "duration_s": 86400,
+  "windows_present": 8640,
+  "windows_expected": 8640,
+  "missing_windows": 0,
+  "utc_aligned": true,
+  "events": 3485866,
+  "distinct_keys": 580,
+  "checks": {
+    "utc_aligned": true,
+    "no_missing_windows": true,
+    "events_match_meta": true
+  },
+  "provenance": {
+    "workload": "W2",
+    "source": "Wikimedia EventStreams recentchange",
+    "key": "wiki",
+    "synthetic": false,
+    "n_events": 3485866,
+    "rows_in": 3485866,
+    "dropped": {
+      "missing_event_time": 0,
+      "missing_title": 0,
+      "missing_wiki": 0
+    },
+    "dropped_total_share": 0.0,
+    "duplicates_removed": 0,
+    "out_of_order": {
+      "basis": "exact receive order (file, q)",
+      "fraction": 0.9989939372310926,
+      "lateness_s_max": 86338.968,
+      "lateness_s_p50": 45730.093,
+      "lateness_s_p99": 85440.68837999999
+    },
+    "prepare": "ingest.recorded_prepare",
+    "prepare_version": 1,
+    "input_files": [
+      "recentchange-20261218T181917Z-s20261218T181916Z.jsonl.gz"
+    ]
+  },
+  "privacy": "public Wikimedia recentchange events; keys are wiki ids or page titles",
+  "used_by": [
+    {
+      "config": "abl2_w2",
+      "role": "evaluation",
+      "slice_start_utc": "2026-12-15T12:00:00Z",
+      "slice_end_utc": "end",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-15T12:30:00Z"
+    },
+    {
+      "config": "fresh_w2",
+      "role": "evaluation",
+      "slice_start_utc": "2026-12-15T12:00:00Z",
+      "slice_end_utc": "end",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-15T12:30:00Z"
+    },
+    {
+      "config": "fresh_w2",
+      "role": "evaluation",
+      "slice_start_utc": "2026-12-15T12:00:00Z",
+      "slice_end_utc": "end",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-15T12:30:00Z",
+      "cost": "keystats"
+    }
+  ]
+}

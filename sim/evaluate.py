@@ -9,6 +9,8 @@ seconds (see ``time_scale``), chosen so that perfectly balanced workers run at u
                     service = c_k·tau·LogNormal(1, service_cv); backlog carries across epochs
   SLO               T = slo_factor × uncontended p99 (the p99 of service time alone)
 Summaries use epochs >= eval_from only (earlier epochs are warm-up / tuning segment).
+An epoch with no events (only with fill_empty, docs/data_protocol.md) lets queues drain for
+one window; it is not routed, not passed to the policy and not scored.
 """
 
 from __future__ import annotations
@@ -89,6 +91,10 @@ def evaluate(
     cum = np.zeros(p)
     rows, lat_pool = [], []
     for e, (start, k, c) in enumerate(ec.epochs()):
+        if k.size == 0:  # empty window (fill_empty): time passes, nothing routed or scored
+            backlog = np.maximum(0.0, backlog - cfg.epoch_s)
+            rows.append({"epoch": e, "start": start, "events": 0, "keys": 0, "fanout": 0})
+            continue
         res = pol.route_epoch(e, start, k, c)
         if on_epoch is not None:
             on_epoch(e, start, pol, res)
@@ -134,7 +140,7 @@ def evaluate(
                 )
         rows.append(row)
     df = pd.DataFrame(rows)
-    ev = df[df["epoch"] >= cfg.eval_from]
+    ev = df[(df["epoch"] >= cfg.eval_from) & (df["events"] > 0)]  # empty windows not scored
     w = ev["events"] / ev["events"].sum()
     summary = {
         "policy": policy,
@@ -158,6 +164,6 @@ def evaluate(
             "t_slo": t_slo,
             "p99": float(np.quantile(pooled, 0.99)),
             "p99_over_slo": float(np.quantile(pooled, 0.99) / t_slo),
-            "slo_attainment": float(ev["slo_ok"].mean()),
+            "slo_attainment": float(ev["slo_ok"].astype(bool).mean()),
         })  # fmt: skip
     return df, summary

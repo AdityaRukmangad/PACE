@@ -5,6 +5,9 @@
 |---|---|
 | `../PROGRESS.md` | Status of the backlog tasks; where to resume |
 | `baseline_manifest.md` | Environment, test outcomes, local data inventory and open findings at the start of the cleanup (T01) |
+| `data_protocol.md` | Windows, time basis, tuning / warm-up / scored segments, result tiers, input facts |
+| `../experiments/manifests/` | Generated per-input manifests (hash, span, counts, gaps, config boundaries); `make manifests` |
+| `glossary.md` | Terms, paper/Python/Java/config names, result columns |
 | `decisions.md` | Every decision and deviation from the spec, in order, with tuning records and frozen parameters |
 | `baseline_notes.md` | How each baseline was implemented and where it departs from its paper |
 | `related_work_matrix.md` | What the closest work covers; the source for any positioning claim |

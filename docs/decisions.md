@@ -105,3 +105,14 @@ Each row: ID, question, answer, date, who decided. Defaults in TASKS.md apply un
 - Goat approved committing `web/public/data/` so the Next.js dashboard runs from a fresh clone.
 - Aggregates only: per-cell policy means and epoch summaries for three replays (~3.5 MB). No traces, raw results or identifiers.
 - Regenerate with `uv run python -m analysis.dashboard_export`. All other results stay out of git.
+
+## 2026-12-19 — Data protocol (T04) and a correction
+- Rules in docs/data_protocol.md; per-input facts in experiments/manifests/ (`make manifests`).
+- New comparisons use 30 min warm-up + 2 h scored per real trace, with empty windows filled
+  (`fill_empty`). 24 h and multi-day runs are an "extended" tier. All earlier results are
+  "historical" and stay as they are. W1 keeps 60 s windows (documented exception). Goat chose both.
+- **Correction** to the "Second revision" entry above, which says the fresh W2/W3 evaluation
+  used "a fresh 24 h W2/W3 replay of an older day". That holds for W2 (2026-12-15/16, older
+  than the tuning data). The fresh W3 trace is 5.65 h long and newer: 2026-12-18
+  12:29:50Z–18:09:00Z, starting where the 24 h W3 recording ends. It was still never used for
+  tuning, so the fresh-data results stand; only the description was wrong.

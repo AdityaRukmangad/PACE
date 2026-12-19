@@ -1,0 +1,69 @@
+{
+  "id": "w3_fresh_like_subject",
+  "workload": "W3",
+  "synthetic": false,
+  "epoch_file": "data/epochs/w3_fresh_like_subject_e10s.parquet",
+  "epoch_file_sha256": "7b62f9cf4ba673ef104d871ff4eb51ab857e5f5296de2d0452a5a4606a2634e8",
+  "time_basis": "event time, UTC; windows [t, t + window_s)",
+  "window_s": 10,
+  "first_window_utc": "2026-12-18T12:29:50Z",
+  "end_utc": "2026-12-18T18:09:00Z",
+  "duration_s": 20350,
+  "windows_present": 2035,
+  "windows_expected": 2035,
+  "missing_windows": 0,
+  "utc_aligned": true,
+  "events": 5583528,
+  "distinct_keys": 1174753,
+  "checks": {
+    "utc_aligned": true,
+    "no_missing_windows": true,
+    "events_match_meta": true
+  },
+  "provenance": {
+    "workload": "W3",
+    "source": "Bluesky Jetstream",
+    "key": "like_subject",
+    "synthetic": false,
+    "n_events": 5583528,
+    "rows_in": 6549712,
+    "dropped": {
+      "missing_event_time": 0,
+      "not_a_like": 960577,
+      "subject_not_a_post": 272
+    },
+    "dropped_total_share": 0.14682054533227532,
+    "duplicates_removed": 5335,
+    "out_of_order": {
+      "basis": "exact receive order (file, q)",
+      "fraction": 0.0,
+      "lateness_s_max": null,
+      "lateness_s_p50": null,
+      "lateness_s_p99": null
+    },
+    "prepare": "ingest.recorded_prepare",
+    "prepare_version": 1,
+    "input_files": [
+      "jetstream-20261218T181917Z-s20261218T181916Z.jsonl.gz"
+    ]
+  },
+  "privacy": "Bluesky Jetstream; every DID (incl. the author DID in a like's subject URI) is salted-hashed at record time; no post text kept",
+  "used_by": [
+    {
+      "config": "abl2_w3",
+      "role": "evaluation",
+      "slice_start_utc": "2026-12-18T12:29:50Z",
+      "slice_end_utc": "end",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-18T12:59:50Z"
+    },
+    {
+      "config": "fresh_w3",
+      "role": "evaluation",
+      "slice_start_utc": "2026-12-18T12:29:50Z",
+      "slice_end_utc": "end",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-18T12:59:50Z"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "id": "w4_synthetic_zipf_s1.2_n100000_r10000_d600_constant_drift60rotate_cv0_seed1",
+  "workload": "W4",
+  "synthetic": true,
+  "epoch_file": "data/epochs/w4_synthetic_zipf_s1.2_n100000_r10000_d600_constant_drift60rotate_cv0_seed1_e10s.parquet",
+  "epoch_file_sha256": "363055ab3b15aef9ab9ad1cf8cae41c8bbedcb0da1c157eea2dd2182c3430074",
+  "time_basis": "event time, UTC; windows [t, t + window_s)",
+  "window_s": 10,
+  "first_window_utc": "2026-01-01T00:00:00Z",
+  "end_utc": "2026-01-01T00:10:00Z",
+  "duration_s": 600,
+  "windows_present": 60,
+  "windows_expected": 60,
+  "missing_windows": 0,
+  "utc_aligned": true,
+  "events": 6000000,
+  "distinct_keys": 91318,
+  "checks": {
+    "utc_aligned": true,
+    "no_missing_windows": true,
+    "events_match_meta": true
+  },
+  "provenance": {
+    "workload": "W4",
+    "synthetic": true,
+    "n_events": 6000000,
+    "generator": "ingest.zipf_gen",
+    "generator_version": 1,
+    "config": {
+      "arrivals": "constant",
+      "chunk_events": 1000000,
+      "cost_cv": 0.0,
+      "drift_mode": "rotate",
+      "drift_period_s": 60.0,
+      "drift_shift": 1000,
+      "duration_s": 600.0,
+      "n_keys": 100000,
+      "rate": 10000.0,
+      "s": 1.2,
+      "seed": 1,
+      "start_ms": 1767225600000
+    }
+  },
+  "privacy": "synthetic (ingest.zipf_gen); no real data",
+  "used_by": []
+}

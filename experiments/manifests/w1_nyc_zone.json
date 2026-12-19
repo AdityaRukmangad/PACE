@@ -1,0 +1,82 @@
+{
+  "id": "w1_nyc_zone",
+  "workload": "W1",
+  "synthetic": false,
+  "epoch_file": "data/epochs/w1_nyc_zone_e60s.parquet",
+  "epoch_file_sha256": "8058374dc6f32bbbb364a0016199b51fa83ad8a7cc8edd7665150aed2bfe9a57",
+  "time_basis": "event time, UTC; windows [t, t + window_s)",
+  "window_s": 60,
+  "first_window_utc": "2026-01-01T05:00:00Z",
+  "end_utc": "2026-03-01T05:00:00Z",
+  "duration_s": 5097600,
+  "windows_present": 84960,
+  "windows_expected": 84960,
+  "missing_windows": 0,
+  "utc_aligned": true,
+  "events": 39110999,
+  "distinct_keys": 261,
+  "checks": {
+    "utc_aligned": true,
+    "no_missing_windows": true,
+    "events_match_meta": true
+  },
+  "provenance": {
+    "workload": "W1",
+    "source": "NYC TLC High Volume FHV trip records",
+    "key": "zone",
+    "synthetic": false,
+    "event_time": "pickup_datetime, local America/New_York converted to UTC epoch ms",
+    "n_events": 39110999,
+    "rows_in": 40816059,
+    "dropped": {
+      "invalid_do_zone": 1669659,
+      "invalid_driver_pay": 43,
+      "invalid_fare": 33328,
+      "invalid_pu_zone": 2030,
+      "invalid_trip_miles": 0,
+      "null_pickup": 0,
+      "outside_file_month": 0
+    },
+    "dropped_total_share": 0.04177424380928105,
+    "out_of_order": {
+      "basis": "source file row order (TLC files are not arrival-ordered; indicative only)",
+      "fraction": 0.9993897880235685,
+      "lateness_s_max": 3599.0,
+      "lateness_s_p50": 1801.0,
+      "lateness_s_p99": 3564.0
+    },
+    "prepare": "ingest.nyc_prepare",
+    "prepare_version": 1,
+    "input_files": [
+      "fhvhv_tripdata_2026-01.parquet",
+      "fhvhv_tripdata_2026-02.parquet"
+    ]
+  },
+  "privacy": "public NYC TLC trip records; zone ids only, no trip-level fields kept",
+  "used_by": [
+    {
+      "config": "e1_real_w1",
+      "role": "evaluation",
+      "slice_start_utc": "2026-01-19T05:00:00Z",
+      "slice_end_utc": "2026-01-29T05:00:00Z",
+      "warmup_s": 259200,
+      "scored_from_utc": "2026-01-22T05:00:00Z"
+    },
+    {
+      "config": "e1_real_w1_peak",
+      "role": "evaluation",
+      "slice_start_utc": "2026-01-19T05:00:00Z",
+      "slice_end_utc": "2026-01-29T05:00:00Z",
+      "warmup_s": 259200,
+      "scored_from_utc": "2026-01-22T05:00:00Z"
+    },
+    {
+      "config": "fresh_w1",
+      "role": "evaluation",
+      "slice_start_utc": "2026-02-02T05:00:00Z",
+      "slice_end_utc": "2026-02-12T05:00:00Z",
+      "warmup_s": 259200,
+      "scored_from_utc": "2026-02-05T05:00:00Z"
+    }
+  ]
+}

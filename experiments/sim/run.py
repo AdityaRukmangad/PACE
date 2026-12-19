@@ -4,7 +4,8 @@ Config keys:
   name, notes
   workloads: list of
     {kind: w4, zipf: {<ZipfConfig fields>; lists expand}, epoch_s: 10, daily: false}
-    {kind: file, path: data/epochs/<stem>_e10s.parquet, cost: keystats|ones}
+    {kind: file, path: data/epochs/<stem>_e10s.parquet, cost: keystats|ones,
+     from_s, to_s, rebin_s, fill_empty: false (true: insert empty windows, new tier only)}
   policies: list of ids, or {id, policy, kw} for variants (e.g. PACE with q = 0.5)
   P: list;  seeds: list (W4: generator seed and evaluator seed; file: evaluator seed only)
   eval: {<EvalConfig fields>; lists expand; eval_from_s replaces eval_from}
@@ -73,7 +74,8 @@ def _load_workload(wl: dict, seed: int) -> tuple[EpochCounts, np.ndarray, dict]:
         desc = {**{f"z_{k}": v for k, v in wl["zipf"].items()}, "daily": wl.get("daily", False)}
         return ec, synth_cost(z), desc
     path = Path(wl["path"])
-    ec = load_epoch_counts(path, wl.get("from_s"), wl.get("to_s"), wl.get("rebin_s"))
+    fill = (wl.get("rebin_s") or wl.get("epoch_s", 10)) if wl.get("fill_empty") else None
+    ec = load_epoch_counts(path, wl.get("from_s"), wl.get("to_s"), wl.get("rebin_s"), fill)
     cost = np.ones(len(ec.keys))
     if wl.get("cost") == "keystats":  # measured mean work per key (e.g. W2 text length)
         ks_path = Path(str(path).rsplit("_e", 1)[0] + "_keystats.parquet")

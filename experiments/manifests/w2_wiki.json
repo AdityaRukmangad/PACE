@@ -1,0 +1,115 @@
+{
+  "id": "w2_wiki",
+  "workload": "W2",
+  "synthetic": false,
+  "epoch_file": "data/epochs/w2_wiki_e10s.parquet",
+  "epoch_file_sha256": "7673fa21682147ac91cff761afe8b48eb41700ddc65ef1347a41bfd859d735da",
+  "time_basis": "event time, UTC; windows [t, t + window_s)",
+  "window_s": 10,
+  "first_window_utc": "2026-12-18T06:44:10Z",
+  "end_utc": "2026-12-18T08:44:20Z",
+  "duration_s": 7210,
+  "windows_present": 721,
+  "windows_expected": 721,
+  "missing_windows": 0,
+  "utc_aligned": true,
+  "events": 216003,
+  "distinct_keys": 278,
+  "checks": {
+    "utc_aligned": true,
+    "no_missing_windows": true,
+    "events_match_meta": true
+  },
+  "provenance": {
+    "workload": "W2",
+    "source": "Wikimedia EventStreams recentchange",
+    "key": "wiki",
+    "synthetic": false,
+    "n_events": 216003,
+    "rows_in": 216003,
+    "dropped": {
+      "missing_event_time": 0,
+      "missing_title": 0,
+      "missing_wiki": 0
+    },
+    "dropped_total_share": 0.0,
+    "duplicates_removed": 0,
+    "out_of_order": {
+      "basis": "exact receive order (file, q)",
+      "fraction": 0.008036925413072967,
+      "lateness_s_max": 0.922,
+      "lateness_s_p50": 0.003,
+      "lateness_s_p99": 0.6602500000000004
+    },
+    "prepare": "ingest.recorded_prepare",
+    "prepare_version": 1,
+    "input_files": [
+      "recentchange-20261218T064416Z-s20261218T064414Z.jsonl.gz",
+      "recentchange-20261218T070000Z-s20261218T064414Z.jsonl.gz",
+      "recentchange-20261218T080000Z-s20261218T064414Z.jsonl.gz"
+    ]
+  },
+  "privacy": "public Wikimedia recentchange events; keys are wiki ids or page titles",
+  "used_by": [
+    {
+      "config": "e1_real_w23",
+      "role": "evaluation",
+      "slice_start_utc": "2026-12-18T06:44:10Z",
+      "slice_end_utc": "end",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-18T07:14:10Z"
+    },
+    {
+      "config": "e1_real_w23",
+      "role": "evaluation",
+      "slice_start_utc": "2026-12-18T06:44:10Z",
+      "slice_end_utc": "end",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-18T07:14:10Z",
+      "rebin_s": 60
+    },
+    {
+      "config": "e1_real_w23",
+      "role": "evaluation",
+      "slice_start_utc": "2026-12-18T06:44:10Z",
+      "slice_end_utc": "end",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-18T07:14:10Z",
+      "cost": "keystats"
+    },
+    {
+      "config": "e1_real_w23_peak",
+      "role": "evaluation",
+      "slice_start_utc": "2026-12-18T06:44:10Z",
+      "slice_end_utc": "end",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-18T07:14:10Z"
+    },
+    {
+      "config": "e1_real_w23_peak",
+      "role": "evaluation",
+      "slice_start_utc": "2026-12-18T06:44:10Z",
+      "slice_end_utc": "end",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-18T07:14:10Z",
+      "cost": "keystats"
+    },
+    {
+      "config": "history/diag_oracle_w2",
+      "role": "tuning/diagnostic",
+      "slice_start_utc": "2026-12-18T06:44:10Z",
+      "slice_end_utc": "end",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-18T07:14:10Z"
+    },
+    {
+      "config": "history/diag_oracle_w2",
+      "role": "tuning/diagnostic",
+      "slice_start_utc": "2026-12-18T06:44:10Z",
+      "slice_end_utc": "end",
+      "warmup_s": 1800,
+      "scored_from_utc": "2026-12-18T07:14:10Z",
+      "rebin_s": 60
+    }
+  ]
+}
