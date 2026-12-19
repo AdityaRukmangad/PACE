@@ -19,7 +19,7 @@
 | 13 | **Result 2** | A second, larger benchmark declared up front: 5 seeds, new recordings. PACE-2 leads on the new streams, ties CheckCo* on synthetic, trails PACE-lazy on taxi. Never a majority, but it meets the target in more cells than any splitter. |
 | 14 | Result 3: drift | When the hot keys change, PACE-2 is back under the target in 2 windows; PACE and CheckCo* need 5–19. Escalation is why. |
 | 15 | Result 4: Flink | In a real Flink job PACE-2 has the highest throughput and the lowest p99 under load on both traces, with about hash's number of partials. One machine, not a cluster. |
-| 16 | Correctness + optimum | Results are exact; routing matches the simulator. Against the exact optimum, PACE uses a median 3 extra pieces, and all of that comes from its piece-count rule: a concrete fix for the small-P losses. |
+| 16 | Correctness + optimum | Results are exact; routing matches the simulator. Against the exact optimum, PACE uses about 3.3 more extra pieces (roughly 4× the minimum), and all of that comes from its piece-count rule: a concrete fix for the small-P losses. |
 | 17 | Outcomes / limits | Deliverables, the stated limitations, and next steps. Finding: most target-meeting splitter, most wins, never a majority. → switch to the demo. |
 | 18 | References | Skip; full list in the paper. |
 
@@ -37,7 +37,7 @@
 ## Likely questions (one line each)
 
 - **Is the latency real?** The main study uses a simulator whose routing matches Flink within 1 %. We also measured hash, round-robin and PACE-2 in a real Flink job on one machine (slide 15); a cluster run is future work.
-- **How far from optimal?** Median 3 extra pieces on 1,620 small instances, all from the piece-count rule (slide 16).
+- **How far from optimal?** About 3.3 extra pieces more than the optimum (roughly 4× the minimum) on 1,620 small instances, all from the piece-count rule (slide 16).
 - **Is PACE-2 tuned on the test data?** No. It was tuned on a held-out seed and the tuning half of the data, frozen, then run once on fresh data.
 - **Why not a majority?** CheckCo is cheaper at small scale. Fixing the piece-count rule is future work.
 - **Is it novel?** We claim the formulation (fewest splits under an SLO) and the study, not forecasting or cost-awareness alone.

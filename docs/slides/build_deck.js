@@ -517,7 +517,7 @@ async function main() {
   {
     const s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Evaluation and results" });
     s.addText("Correctness and Distance from the Optimal Plan", { placeholder: "title" });
-    s.addNotes("Four correctness checks pass: the two-stage Flink result equals single-stage, the simulator's routing matches Flink to under 1 % per worker, the Python and Java planners agree on 300 random cases, and the Java PACE-2 router passes 120 golden cases. Then we solved the planning problem exactly with an integer program on 1,620 small instances. PACE's plans are never below the optimum and use a median of 3 more pieces; they are exactly optimal for PACE's own piece-count rule, so the gap comes from that rule, not the placement. PACE-lazy matches the optimum in almost every instance it solves but goes over the cap in 186.");
+    s.addNotes("Four correctness checks pass: the two-stage Flink result equals single-stage, the simulator's routing matches Flink to under 1 % per worker, the Python and Java planners agree on 300 random cases, and the Java PACE-2 router passes 120 golden cases. Then we solved the planning problem exactly with an integer program on 1,620 small instances. PACE's plans use about 3.3 more extra pieces than the optimum on average, roughly four times the minimum; they are exactly optimal for PACE's own piece-count rule, so the gap comes from that rule, not the placement. PACE-lazy matches the optimum in almost every instance it solves but goes over the cap in 186.");
     const tiles = [["Exact", "two-stage Flink = single-stage for count, sum, HLL", "check"], ["< 1 %", "mean per-worker routing gap, simulator vs Flink", "server"], ["300 + 120", "planner cases agree (Python/Java) · router golden cases", "code"]];
     tiles.forEach(([v, d, ic], i) => {
       const x = 0.67 + i * 4.07;
@@ -529,7 +529,7 @@ async function main() {
     card(s, 0.67, 3.55, 12.0, 2.55, { fill: "D7E9F5", line: "005893" });
     iconCircle(s, "target", 0.9, 3.78, 0.55);
     text(s, "Exact optimum (integer program) on 1,620 small instances", 1.65, 3.82, 10.5, 0.4, { fontSize: 17, bold: true, color: C.text2 });
-    const big = [["3", "median extra pieces vs the optimum (PACE, PACE-2; 90th pct 9)"], ["0", "extra pieces vs the optimum under PACE's own piece-count rule"], ["186", "instances where PACE-lazy goes over the cap"]];
+    const big = [["3.3", "more extra pieces than the optimum on average (median ≈ 4× the minimum)"], ["0", "extra pieces vs the optimum under PACE's own piece-count rule"], ["186", "instances where PACE-lazy goes over the cap"]];
     big.forEach(([v, d], i) => {
       const x = 0.95 + i * 3.95;
       text(s, v, x, 4.4, 1.2, 0.8, { fontSize: 40, bold: true, color: C.accent1, fontFace: "Cambria", valign: "middle" });
