@@ -70,11 +70,12 @@ flowchart LR
 
 - **Simulator** (`sim/`). The simulator runs every policy on the same per-window key counts. It
   computes latency with an exact FIFO queue per worker and scores all policies identically.
-  **All latency in this project is simulated.**
+  **Latency is simulated everywhere except the local Flink measurements below.**
 - **Flink job** (`java/`, Flink 1.20, embedded MiniCluster). Flink replays the simulator's
   routing and aggregates in two stages. It checks that results are exact and that the
-  per-worker record counts match the simulator. Flink latency and throughput have not been
-  measured yet (backlog T09).
+  per-worker record counts match the simulator. A Java PACE-2 router (holder choice and
+  escalation per record) was also measured for throughput and latency against hash and
+  round-robin on one 4-core machine (T09, `docs/flink_measurement.md`).
 - **Not built:** Kafka, Docker, a cloud cluster, a Space-Saving sketch (hot keys are exact
   per-window top-2K counts), and in-band cost measurement (the simulator uses the true cost
   with 10 % noise). Details: `docs/decisions.md`.
@@ -120,9 +121,10 @@ make release    # dist/pace-<sha>.zip: committed tree only (no data, results or 
 `make demo` prints load imbalance, extra partials and SLO attainment per policy. Its outputs go
 to `experiments/results/demo/` and never touch stored results.
 
-To start the dashboard, run `cd web && npm ci && npm run dev`. It shows a replay of
-precomputed simulator output, the results and the regime map, the ablations and
-limitations, and the later results (T09 local Flink measurements, T10–T12) with CSV downloads.
+To start the dashboard, run `cd web && npm ci && npm run dev`. It is dark-themed and puts the
+newest results first: a plain-language overview with a glossary, the latest results (T09–T12,
+with CSV downloads), a replay of precomputed simulator output, and the earlier (historical)
+results, ablation and checks. Dotted terms explain themselves on hover.
 
 <details><summary>Full pipeline (reproducing figures and the paper)</summary>
 
@@ -147,7 +149,23 @@ make manifests                                                                  
 `make exp EXP=history/tune_v5_w4`.
 </details>
 
-## Findings (historical fresh-data evaluation; simulated)
+## Findings
+
+### Latest (T09–T12)
+
+- **New benchmark (T11, simulated, declared before running; 35 cells):** PACE-2 leads on the
+  newly recorded Wikimedia/Bluesky streams (4 of 12 cells), ties CheckCo\* on synthetic data
+  (5 + 2 shared each) and trails PACE-lazy on taxi data (4 vs 5). It never wins a majority, but
+  meets 0.9 attainment in 29 of 35 cells, more than any other key-splitting policy.
+- **Drift (T11, synthetic):** after a hot-set change PACE-2 is over the target for 2 windows;
+  PACE and CheckCo\* for 5–19.
+- **Measured in Flink (T09, one machine):** PACE-2 has the highest throughput (105k vs 77k
+  rec/s for hash on W4; 141k vs 93k on W2) and the lowest p99 under load.
+- **Exact optimum (T12):** on 1,620 small instances PACE uses about four times the minimum extra
+  pieces, all from its piece-size rule; placement is optimal for that rule.
+- **T10:** an adaptive variant failed its pre-declared rule and was not adopted.
+
+### Historical fresh-data evaluation (simulated)
 
 - On 35 workload-and-parallelism cells never used for design or tuning, the frozen **PACE-2
   wins 16**. That is the most of any policy, but not a majority. CheckCo\* wins 13, PACE-lazy
@@ -165,13 +183,13 @@ Per-cell numbers, the regime map and the tie list are in `RESULTS.md` and on the
 
 ## Limitations
 
-- **Latency is simulated.** The queue model has no network, serialisation, GC or
-  backpressure. Flink is checked for routing and exactness only.
+- **Latency is mostly simulated.** The queue model has no network, serialisation, GC or
+  backpressure. Flink latency was measured on one 4-core machine only, not on a cluster.
 - **Revisions after losses.** PACE-2 is the second revision made after diagnosed losses. It
   was tuned only on held-out data and then frozen; `docs/decisions.md` has the full record.
 - **Baselines.** CheckCo\*, D-Choices\* and W-Choices\* are reimplemented from published
   summaries and are provisional. Sa-Stream, Pd-Stream and Dalton are not reimplemented.
-- **Data.** W4 is synthetic. Fresh W3 and W4 use one and two seeds. The W2 and W3 recordings
+- **Data.** W4 is synthetic. Historical fresh W3 and W4 use one and two seeds (T11: 3 and 5). The W2 and W3 recordings
   are short.
 - **Merge cost.** Extra partials stand in for merge and state cost; no cost is measured.
 

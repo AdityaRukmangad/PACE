@@ -312,10 +312,9 @@ G2, seasonal forecaster vs EWMA on W1 (gate: MAE ratio ≤ 0.8).
 
 ## 5. Not measured or not yet run
 
-- **Flink latency and throughput** are measured only in §3b: local MiniCluster, synthetic per-record work, Hash/Shuffle/PACE-2 only, PACE-2 as plan replay. Every other latency number is simulated. Not measured: distributed deployment, network bytes, window completion latency, CheckCo\*/PKG/PACE-lazy in Flink, online re-planning in Flink.
-- **New-tier comparisons** (2 h scored slices under `docs/data_protocol.md`, fairness and statistics of T11): not run yet. No new-tier numbers exist.
+- **Flink latency and throughput** are measured only in §3b: local MiniCluster, synthetic per-record work, Hash/Shuffle/PACE-2 only; PACE-2 routes per record in Java (C, E) on a replayed plan (D, M, P). Every other latency number is simulated. Not measured: distributed deployment, network bytes, window completion latency, CheckCo\*/PKG/PACE-lazy in Flink, online re-planning in Flink.
 - **Merge and network cost:** not measured; extra partials is the proxy. Process CPU and RSS are measured only for the §3b runs.
 - **Sa-Stream, Pd-Stream, Dalton:** not reimplemented. CheckCo\*, D-Choices\* and W-Choices\* are provisional reimplementations from published summaries.
-- **Drift and recovery timeline figure, measured latency/throughput figure:** wait on T14 and T09.
+- **Further drift and ablation studies (T14) and baseline-fidelity work (T13):** skipped by the project owner. The drift-recovery figure from T11 is `paper/figures/t11_drift_recovery_w4synthetic.pdf`; measured Flink results are a table (§3b), not a figure.
 
-Earlier experiments (E1–E7, E10: original PACE on real traces and on the W4 grid) are historical and reported in the paper (`paper/main.pdf`) and the dashboard's Results section; they are not repeated here.
+Earlier experiments (E1–E7, E10: original PACE on real traces and on the W4 grid) are historical. Their full tables are committed in `analysis/tables/e*.md`, summarised in one paragraph of the paper and shown in the dashboard's historical sections; they are not repeated here.

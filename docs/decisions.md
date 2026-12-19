@@ -248,3 +248,8 @@ Each row: ID, question, answer, date, who decided. Defaults in TASKS.md apply un
 ## 2026-12-19 — T15, light version (owner: keep tasks light)
 - Dashboard: a "Later results (T09–T12)" tab reads committed aggregate CSVs only, each with a download link; no live simulator playground (the replay is precomputed and says so). Stale text claiming Flink latency/throughput were unmeasured was corrected.
 - Release: `make release` archives tracked files only (`git archive`), refuses a dirty tree, and fails if the archive lists data/, results, node_modules or a salt/.env file. `make env-check` reports tools and versions.
+
+## 2026-12-19 — Sync of paper, slides and dashboard (owner: "Approve plan without playground")
+- Paper: shortened to 8 pages around the current evidence (T11 headline, T09 measured, T12 gap, T10 not adopted). The original-PACE experiments (E1–E7, E10), PACE-C and the gate tables are one paragraph (`sec:earlier`) that keeps the losses; full tables remain in `analysis/tables/e*.md`. Nothing was removed from results or the registry.
+- Slides: 18, synced to the same numbers. Dashboard: dark only; newest results first; historical sections labelled; plain-language notes and a glossary. No interactive playground (declined by the owner).
+- Corrections found during the sync: the T12 "gap 3.0" is a ratio (about 4× the minimum extra pieces), not 3 pieces; the T10 note says it failed its tuning rule (it met the target in the same 19/20 cells as PACE-2). README and SUBMISSION_STATUS no longer say Flink latency is unmeasured or that the new tier was not run.

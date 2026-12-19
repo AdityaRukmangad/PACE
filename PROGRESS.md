@@ -20,6 +20,7 @@ Branch `research-polish`, started from `claude/phase0` @ `53d6503`. The owner ap
 | T13 Baseline verification | SKIPPED | Owner: skip T13 and T14 | | | |
 | T14 Drift and ablations | SKIPPED | Owner: skip T13 and T14 | | | |
 | T15 Dashboard and release (light) | DONE | Dashboard tab "Later results (T09–T12)" (`web/components/later.tsx`): T11 tally/paired/drift by group, T09 measured Flink, T12 exact, T10, each table with its CSV download; stale "Flink latency not measured" text fixed; `make env-check` (`scripts/env_check.sh`), `make release` (`scripts/release.sh`: git archive of tracked files, checked for data/results/secrets); `make figs` runs the T11/T12 analyses; READMEs updated | 356b82c | web lint + build pass, tab checked in headless Chromium (no console errors); env-check exit 0; release archive checked; py tests + lint pass | Not done (owner: keep light): live simulator playground (the replay stays clearly labelled precomputed), progress bars. CI unchanged (already runs scripts/ci.sh) |
+| Sync: paper, slides, dashboard | DONE | Paper rewritten around T09–T12 (8 pages; `analysis/paper_later.py` generates `results_later.tex`/`later_numbers.tex`; E1–E7/E10 condensed to one paragraph, tables stay in `analysis/tables/e*.md`; unused tex files removed). Deck 28 → 18 slides (one related-work slide; T11, drift, Flink, exact-optimum slides; script updated). Dashboard dark-only, newest results first, historical sections labelled, glossary with hover terms and a "What this shows" note per chart; dark colours generated from `analysis/style.py`. README, RESULTS.md and SUBMISSION_STATUS.md updated to current evidence | 29fc77e, 9eaf691, 97d7d4c, b968f45, this commit | `make paper` 8 pages, 0 undefined refs; deck validates (18 slides, rendered and checked); `npm run lint` + build pass, all tabs screenshotted, no console errors; Python tests, ruff, black pass | Nothing open in the backlog (T13, T14 skipped by the owner) |
 
 ## T01 summary
 - Tests: Python 150 pass; Java 7 pass; smoke pass; fidelity reproduces the committed table exactly; dashboard and paper build.
@@ -27,4 +28,4 @@ Branch `research-polish`, started from `claude/phase0` @ `53d6503`. The owner ap
 - Data: all epoch files for W1–W4 present locally; NYC raw files absent.
 
 ## Resume
-`git switch research-polish`, read this file and `docs/baseline_manifest.md`, then start the next TODO task after owner approval.
+`git switch research-polish` and read this file. All backlog tasks are done or skipped (T13, T14); paper, slides and dashboard were synced afterwards. Any new work needs owner approval.

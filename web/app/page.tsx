@@ -281,7 +281,7 @@ function Gates({ data }: { data: Data }) {
           </table>
         </div>
       </Card>
-      <Card wide title="Measured in Flink: routing only" sub="Measured, not simulated: the same synthetic trace routed by the simulator and by a Flink MiniCluster; per-subtask record counts compared (E0-lite). Local Flink throughput and latency (T09) are under Later results.">
+      <Card wide title="Measured in Flink: routing only" sub="Measured, not simulated: the same synthetic trace routed by the simulator and by a Flink MiniCluster; per-subtask record counts compared (E0-lite). Local Flink throughput and latency (T09) are under Latest results.">
         <Why>Whether the simulator sends records to the same workers as real Flink does. Differences under 1 % on average mean the simulated routing is trustworthy.</Why>
         <FidelityTable rows={data.fidelity} />
       </Card>
