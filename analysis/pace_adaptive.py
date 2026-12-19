@@ -48,6 +48,9 @@ def _cells(d: pd.DataFrame) -> pd.DataFrame:
     key = ["workload", "P", "policy"]
     # a W4 trace name carries its generator seed: the cell is the trace without it
     d = d.assign(workload=d.workload.str.replace(r"_seed\d+", "", regex=True))
+    if "cost_col" in d:  # a cost variant shares its workload name with the plain run
+        cost = d.cost_col.fillna("").astype(str)
+        d.loc[cost != "", "workload"] += "_cost_" + cost[cost != ""]
     return d.groupby(key, as_index=False).agg(
         att=("slo_attainment", "mean"), fan=("fanout_extra_mean", "mean"), n=("seed", "size")
     )
@@ -115,7 +118,7 @@ def paired(test: pd.DataFrame, a: str = "pace_adaptive", b: str = "pace2"):
 
 def _short(wl: str) -> str:
     m = re.search(r"zipf_s([\d.]+)_", wl)
-    return f"W4 s={m.group(1)}" if m else wl.removesuffix("_e10s")
+    return f"W4 s={m.group(1)}" if m else wl.replace("_e10s", "")
 
 
 def main() -> None:

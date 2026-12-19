@@ -121,9 +121,96 @@ PACE-2 plus a cheaper plan first (whole keys, then ⌈load/cap⌉ pieces), accep
 | Set | Cells | Seeds/cell | Cells ≥ 0.9 (adaptive / PACE-2) | Mean attainment | Mean extra partials | Δ partials, median [min, max] | Wilcoxon p (att / partials) | Head-to-head (adaptive / PACE-2 / shared) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | W4 new seeds 6–8 (synthetic) | 20 | 3 | 19 / 19 | 0.942 / 0.951 | 42.9 / 43.6 | +0.0 [-2.9, +0.0] | 0.002 / 0.004 | 9 / 1 / 10 |
-| Real W2/W3, reused (exploratory) | 9 | 1 | 8 / 8 | 0.937 / 0.940 | 13.1 / 13.1 | +0.0 [-0.4, +0.0] |  /  | 2 / 1 / 6 |
+| Real W2/W3, reused (exploratory) | 12 | 1 | 11 / 11 | 0.945 / 0.949 | 17.6 / 17.7 | +0.0 [-0.5, +0.1] |  /  | 4 / 1 / 7 |
 
 Reading: on the new W4 seeds pace_adaptive's routing differed from PACE-2's in 10 of 20 cells. There its attainment was always lower (worst cell -0.045) and its partials mostly lower (down to -2.9 per window; one cell +0.03); over all cells 42.9 vs 43.6. Both met 0.9 in the same 19 cells, so the scoring rule (fewest partials among qualifiers) gives the variant most head-to-head cells. The pre-declared tuning rule, which put attainment first, rejected it, and that rule stands. Wilcoxon tests use only cells with a non-zero difference (10 for attainment); the head-to-head compares these two policies only and is not comparable with the 35-cell tally above. The real-trace row reuses evaluation data and has one seed: exploratory.
+
+## 2c. New-tier benchmark (T11, SIMULATED)
+
+Tier **new (T11)**, not called fresh: runs, slices, seeds and statistics were fixed in docs/decisions.md (T11) before any run. Three groups, never pooled: W4 synthetic on new generator seeds 9–13 (skew s 0.8–1.4 × P 8/32, cost CV 1, SLO factor 3/8); W1 on three days not used before; W2 (wiki, wiki_title, wiki with comment-length cost) and W3 (likes) recorded in this project on 2026-12-19, 30 min warm-up + 2 h scored. A cell's value is the seed mean; for W1–W3 the seeds vary only the simulator's cost noise, not the data. Scoring rule and tie rule unchanged; pace_adaptive is exploratory and not in the tallies. Tables: `analysis/tables/t11_*.md`.
+
+**W4 synthetic, new seeds 9–13 (14 cells × 5 seeds)**
+
+| Policy | Wins (shared) | Cells ≥ 0.9 | Mean attainment | Mean extra partials | Pareto cells |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PACE-2 | 5 (2) | 10 | 0.790 | 44.5 | 12 |
+| PACE | 0 (2) | 8 | 0.751 | 77.3 | 1 |
+| PACE-lazy | 1 (2) | 4 | 0.643 | 6.4 | 5 |
+| CheckCo* | 5 (2) | 5 | 0.526 | 4.7 | 11 |
+| Shuffle (B3) | 1 (2) | 10 | 0.811 | 4162.6 | 9 |
+| W-Choices* | 0 (2) | 3 | 0.612 | 640.9 | 2 |
+| D-Choices* | 0 (2) | 3 | 0.280 | 371.3 | 3 |
+| PKG | 0 (2) | 3 | 0.251 | 342.0 | 3 |
+| Hash (B1) | 0 (2) | 0 | 0.023 | 0.0 | 11 |
+| Static salting (B4) | 0 (2) | 0 | 0.023 | 0.0 | 5 |
+
+**W1 NYC, new days 45/51/57 (9 cells × 3 seeds)**
+
+| Policy | Wins (shared) | Cells ≥ 0.9 | Mean attainment | Mean extra partials | Pareto cells |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PACE-2 | 4 (0) | 9 | 0.959 | 10.7 | 7 |
+| PACE | 0 (0) | 9 | 0.944 | 13.9 | 1 |
+| PACE-lazy | 5 (0) | 7 | 0.919 | 0.0 | 7 |
+| CheckCo* | 0 (0) | 4 | 0.821 | 0.0 | 0 |
+| Shuffle (B3) | 0 (0) | 9 | 0.994 | 538.8 | 6 |
+| W-Choices* | 0 (0) | 9 | 0.989 | 173.8 | 8 |
+| D-Choices* | 0 (0) | 8 | 0.952 | 89.7 | 8 |
+| PKG | 0 (0) | 9 | 0.982 | 82.1 | 8 |
+| Hash (B1) | 0 (0) | 0 | 0.269 | 0.0 | 1 |
+| Static salting (B4) | 0 (0) | 0 | 0.269 | 0.0 | 1 |
+
+**W2/W3 recorded 2026-12-19 (12 cells × 3 seeds)**
+
+| Policy | Wins (shared) | Cells ≥ 0.9 | Mean attainment | Mean extra partials | Pareto cells |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PACE-2 | 4 (0) | 10 | 0.955 | 16.6 | 9 |
+| PACE | 1 (0) | 4 | 0.863 | 17.3 | 5 |
+| PACE-lazy | 2 (0) | 3 | 0.743 | 6.3 | 8 |
+| CheckCo* | 3 (0) | 3 | 0.791 | 5.3 | 12 |
+| Shuffle (B3) | 0 (0) | 12 | 0.992 | 129.1 | 11 |
+| W-Choices* | 0 (1) | 12 | 0.983 | 58.6 | 6 |
+| D-Choices* | 0 (2) | 7 | 0.874 | 34.1 | 7 |
+| PKG | 0 (2) | 6 | 0.496 | 22.3 | 7 |
+| Hash (B1) | 0 (0) | 0 | 0.318 | 0.0 | 7 |
+| Static salting (B4) | 0 (0) | 0 | 0.349 | 5.1 | 1 |
+
+Paired against PACE-2 (policy − PACE-2, mean over cells, bootstrap 95 % CI over cells). Cells share traces across P, so they are not independent replicates; the Wilcoxon p-values in the tables are descriptive only.
+
+| Policy | synthetic Δ att | synthetic Δ partials | w1 Δ att | w1 Δ partials | w23 Δ att | w23 Δ partials |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| PACE | -0.040 [-0.066, -0.017] | +32.8 [+17.4, +50.4] | -0.014 [-0.025, -0.002] | +3.2 [+0.9, +6.9] | -0.093 [-0.140, -0.053] | +0.7 [-2.6, +5.1] |
+| PACE-lazy | -0.148 [-0.266, -0.063] | -38.1 [-58.8, -20.5] | -0.040 [-0.071, -0.012] | -10.7 [-21.1, -0.5] | -0.212 [-0.370, -0.097] | -10.3 [-16.9, -4.6] |
+| CheckCo* | -0.265 [-0.460, -0.092] | -39.8 [-61.3, -21.4] | -0.137 [-0.221, -0.063] | -10.7 [-21.1, -0.5] | -0.164 [-0.247, -0.084] | -11.3 [-18.8, -4.7] |
+| Shuffle (B3) | +0.021 [+0.012, +0.030] | +4118.1 [+3373.0, +4850.0] | +0.035 [+0.023, +0.049] | +528.1 [+496.9, +559.7] | +0.037 [+0.019, +0.058] | +112.5 [+73.6, +156.3] |
+| W-Choices* | -0.178 [-0.310, -0.066] | +596.4 [+439.2, +774.8] | +0.030 [+0.019, +0.041] | +163.1 [+109.3, +224.3] | +0.027 [+0.009, +0.050] | +42.0 [+27.5, +56.2] |
+| D-Choices* | -0.511 [-0.721, -0.287] | +326.8 [+115.0, +569.9] | -0.007 [-0.080, +0.037] | +79.0 [+66.2, +90.0] | -0.081 [-0.186, +0.009] | +17.5 [+0.3, +37.1] |
+| PKG | -0.539 [-0.759, -0.303] | +297.5 [+76.2, +550.7] | +0.023 [+0.010, +0.037] | +71.4 [+56.3, +85.1] | -0.460 [-0.727, -0.186] | +5.7 [-17.4, +31.6] |
+| Hash (B1) | -0.767 [-0.921, -0.574] | -44.5 [-68.2, -23.7] | -0.690 [-0.902, -0.450] | -10.7 [-21.1, -0.5] | -0.637 [-0.864, -0.377] | -16.6 [-28.4, -6.5] |
+| Static salting (B4) | -0.767 [-0.921, -0.574] | -44.5 [-68.1, -23.7] | -0.690 [-0.902, -0.450] | -10.7 [-21.1, -0.5] | -0.606 [-0.834, -0.360] | -11.5 [-19.4, -4.7] |
+| pace_adaptive | -0.006 [-0.012, +0.000] | -1.4 [-3.1, -0.1] | -0.007 [-0.015, -0.000] | -2.6 [-5.7, -0.2] | -0.011 [-0.023, -0.001] | -0.0 [-0.2, +0.2] |
+
+Recovery after a hot-set change (W4 s = 1.2; median over 5 seeds × 2 changes; figure `paper/figures/t11_drift_recovery_w4synthetic.pdf`):
+
+| P | Policy | 10 s windows above T (first 600 s) | Peak window p99 / T |
+| ---: | --- | ---: | ---: |
+| 8 | Hash (B1) | 60 | 36573.36 |
+| 8 | Shuffle (B3) | 0 | 0.89 |
+| 8 | CheckCo* | 5 | 221.33 |
+| 8 | PACE | 6 | 222.65 |
+| 8 | PACE-2 | 2 | 115.29 |
+| 32 | Hash (B1) | 60 | 46555.34 |
+| 32 | Shuffle (B3) | 0 | 0.88 |
+| 32 | CheckCo* | 19 | 259.47 |
+| 32 | PACE | 18 | 253.17 |
+| 32 | PACE-2 | 2 | 29.57 |
+
+Reading:
+
+- Wins: PACE-2 has the most on W2/W3 (4 of 12) and ties CheckCo* on synthetic (5 + 2 shared each); on W1 PACE-lazy wins more (5 vs 4). PACE-2 is not a majority winner in any group. It meets 0.9 in 10 of 14, 9 of 9 and 10 of 12 cells; Shuffle and W-Choices* match or exceed that on W1 and W2/W3 at many more partials.
+- **Where PACE-2 loses:** CheckCo* wins every P = 8 skew cell and the SLO-8 P = 8 cell (fewer partials, still ≥ 0.9) and 3 W2/W3 cells, though its attainment is lower overall (synthetic −0.26, W1 −0.14, W2/W3 −0.16). PACE-lazy wins 5 W1 cells and 2 W2-cost cells by almost never splitting. Shuffle has higher attainment in every group (+0.02 to +0.04) at 8–94× PACE-2's partials. Under cost CV 1 no policy reaches 0.9.
+- The two SLO-factor-3 cells are infeasible: no scored policy meets the SLO in any window there, so the tie rule gives every policy a shared win. They carry no information about ranking.
+- After a hot-set change PACE-2 is back under T within 2 windows (20 s) at P = 8 and 32; PACE and CheckCo* take 5–6 windows at P = 8 and 18–19 at P = 32. Shuffle never exceeds T; Hash never recovers.
+- pace_adaptive (exploratory): attainment equal or lower than PACE-2, partials slightly lower on W4 and W1, unchanged on W2/W3, as in T10.
 
 ## 3. Measured in Flink: routing only (MEASURED_FLINK)
 

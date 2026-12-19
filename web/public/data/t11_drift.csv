@@ -1,0 +1,11 @@
+P,policy,curves,windows_above_T_after_change,peak_p99_over_T
+8,hash,10,60,36573.36
+8,shuffle,10,0,0.89
+8,checkco,10,5,221.33
+8,pace,10,6,222.65
+8,pace2,10,2,115.29
+32,hash,10,60,46555.34
+32,shuffle,10,0,0.88
+32,checkco,10,19,259.47
+32,pace,10,18,253.17
+32,pace2,10,2,29.57

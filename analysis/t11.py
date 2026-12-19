@@ -6,7 +6,7 @@ separately and never pooled: synthetic W4 (new seeds 9-13), W1 (new days), W2/W3
 enter with seed means. pace_adaptive is exploratory: it is in the paired table, not the tally.
 
     uv run python -m analysis.t11
-Writes analysis/tables/t11_<group>.md, web/public/data/t11_{tally,paired}.csv and the figure
+Writes analysis/tables/t11_<group>.md, web/public/data/t11_{tally,paired,drift}.csv and the figure
 paper/figures/t11_drift_recovery_w4synthetic.{pdf,png}.
 """
 
@@ -53,6 +53,9 @@ def load(names: list[str]) -> pd.DataFrame | None:
         return None
     d = pd.concat(parts, ignore_index=True)
     d["variant"] = d.workload.map(variant)
+    if "cost_col" in d:  # the cost variant shares its workload name with the plain run
+        cost = d.cost_col.fillna("").astype(str)
+        d.loc[cost != "", "variant"] += ", cost " + cost[cost != ""]
     d["slo"] = d.ev_slo_factor
     return d
 
@@ -149,6 +152,7 @@ def drift_recovery() -> None:
     fig.legend(h, lab, loc="lower center", frameon=False, ncol=5, fontsize=6)
     fig.tight_layout(rect=(0, 0.1, 1, 1))
     _save(fig, "t11_drift_recovery_w4synthetic")
+    pd.DataFrame(rec).to_csv(DATA / "t11_drift.csv", index=False)
     (TAB / "t11_drift.md").write_text(
         "# T11 post-drift recovery, W4 synthetic s = 1.2 (SIMULATED)\n\n"
         "Median over seeds 9-13 and the two scored hot-set changes (1800 s, 3600 s) of the "

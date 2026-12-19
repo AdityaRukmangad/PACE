@@ -177,10 +177,17 @@ Each row: ID, question, answer, date, who decided. Defaults in TASKS.md apply un
   cells; there attainment is always lower (worst −0.045; Wilcoxon p = 0.002 over the 10) and
   partials mostly lower (to −2.9 per window); mean extra partials 42.9 vs 43.6. Head-to-head
   under the scoring rule: adaptive 9, PACE-2 1, shared 10. Real traces (reused, 1 seed,
-  exploratory): 8 vs 8 cells ≥ 0.9, differences in 3 of 9 cells, same direction. The
+  exploratory): 11 vs 11 cells ≥ 0.9, differences in 5 of 12 cells, attainment lower in 4 and
+  +0.0006 in 1 (corrected 2026-12-19, see below). The
   hypothesis (fewer partials at little cost) holds weakly: partials fall by ~2 %, at a
   consistent small loss of attainment. The decision stands: not adopted, PACE-2 stays the
   method; the variant is reported as exploratory.
+
+- **Correction (2026-12-19, found during T11):** the T10 analysis keyed cells by workload name,
+  and the cost-weighted W2 run has the same name as the plain one, so the exploratory real table
+  averaged the two (9 cells instead of 12). Fixed in `analysis/pace_adaptive.py` (`_cells` adds
+  the cost column). The tuning and W4 test tables do not change (no cost variant there); the
+  decision does not change.
 
 ## 2026-12-19 — T11 protocol: data, slices, budget and statistics (fixed before any run)
 - **New real data (never seen before this entry):**
@@ -219,3 +226,15 @@ Each row: ID, question, answer, date, who decided. Defaults in TASKS.md apply un
 
 ### 2026-12-19 — T11 pilot outcome (rule applied, no judgement)
 - Pilot seeds 9–10, scored per seed: PACE-2 won or lost the same way in both seeds in 12 of 14 synthetic cells; both cost-CV-1 cells (P 8, 32) flipped. Not decided in every cell, so the declared rule extends W4 to seeds 9–13.
+
+### 2026-12-19 — T11 results (RESULTS.md §2c; no rule changed after the runs)
+- All 1,596 runs ok. Synthetic (14 cells × 5 seeds): PACE-2 and CheckCo* 5 wins each (+2 shared);
+  the two SLO-factor-3 cells are infeasible (no scored policy meets any window) and give every
+  policy a shared win under the declared tie rule. W1 (9 × 3): PACE-lazy 5, PACE-2 4. W2/W3
+  (12 × 3): PACE-2 4, CheckCo* 3, PACE-lazy 2, PACE 1, shared D-Choices*/PKG/W-Choices* 2.
+- Paired vs PACE-2: CheckCo* and PACE-lazy use fewer partials at lower attainment in every
+  group; Shuffle has +0.02 to +0.04 attainment at 8–94× the partials. pace_adaptive stays
+  exploratory: attainment equal or lower, partials slightly lower.
+- Post-drift recovery (W4 s = 1.2): PACE-2 above T for 2 windows; PACE and CheckCo* 5–6 (P 8)
+  and 18–19 (P 32).
+- No new measured Flink runs in T11: the measured results remain T09's (RESULTS.md §3b).

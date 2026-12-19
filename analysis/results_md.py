@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from analysis.style import style
+
 DATA = Path("web/public/data")
 OUT = Path("RESULTS.md")
 
@@ -178,6 +180,107 @@ def adaptive(lines: list[str]) -> None:
         ]
 
 
+T11_GROUPS = {"synthetic": "W4 synthetic, new seeds 9–13 (14 cells × 5 seeds)",
+              "w1": "W1 NYC, new days 45/51/57 (9 cells × 3 seeds)",
+              "w23": "W2/W3 recorded 2026-12-19 (12 cells × 3 seeds)"}  # fmt: skip
+def label(p: str) -> str:
+    return style(p)[0]
+
+
+T11_POL = ["pace2", "pace", "pace_lazy", "checkco", "shuffle", "wchoices", "dchoices", "pkg",
+           "hash", "salting", "pace_adaptive"]  # fmt: skip
+
+
+def new_tier(lines: list[str]) -> None:
+    ft, fp, fd = (DATA / f"t11_{n}.csv" for n in ("tally", "paired", "drift"))
+    if not (ft.exists() and fp.exists()):
+        return
+    t, pr = pd.read_csv(ft), pd.read_csv(fp)
+    lines += [
+        "## 2c. New-tier benchmark (T11, SIMULATED)",
+        "",
+        "Tier **new (T11)**, not called fresh: runs, slices, seeds and statistics were fixed in "
+        "docs/decisions.md (T11) before any run. Three groups, never pooled: W4 synthetic on "
+        "new generator seeds 9–13 (skew s 0.8–1.4 × P 8/32, cost CV 1, SLO factor 3/8); W1 on "
+        "three days not used before; W2 (wiki, wiki_title, wiki with comment-length cost) and "
+        "W3 (likes) recorded in this project on 2026-12-19, 30 min warm-up + 2 h scored. "
+        "A cell's value is the seed mean; for W1–W3 the seeds vary only the simulator's "
+        "cost noise, not the data. Scoring rule and tie rule unchanged; pace_adaptive is "
+        "exploratory and not in the tallies. Tables: `analysis/tables/t11_*.md`.",
+        "",
+    ]
+    for g, title in T11_GROUPS.items():
+        d = t[t.group == g].set_index("policy")
+        if d.empty:
+            continue
+        pols = [p for p in T11_POL if p in d.index]
+        tab = pd.DataFrame({
+            "Policy": [label(p) for p in pols],
+            "Wins (shared)": [f"{int(d.wins[p])} ({int(d.shared_wins[p])})" for p in pols],
+            "Cells ≥ 0.9": [int(d.met[p]) for p in pols],
+            "Mean attainment": [_f(d.att_mean[p], 3) for p in pols],
+            "Mean extra partials": [_f(d.fan_mean[p], 1) for p in pols],
+            "Pareto cells": [int(d.pareto[p]) for p in pols],
+        })  # fmt: skip
+        lines += [f"**{title}**", "", _table(tab, "lrrrrr"), ""]
+    rows = []
+    for p in T11_POL[1:]:
+        r = {"Policy": label(p)}
+        for g in T11_GROUPS:
+            for m, name, dg in (("att", "Δ att", 3), ("fan", "Δ partials", 1)):
+                x = pr[(pr.group == g) & (pr.policy == p) & (pr.metric == m)]
+                r[f"{g} {name}"] = (
+                    "–"
+                    if x.empty
+                    else f"{x.mean_diff.iloc[0]:+.{dg}f} "
+                    f"[{x.ci_lo.iloc[0]:+.{dg}f}, {x.ci_hi.iloc[0]:+.{dg}f}]"
+                )
+        rows.append(r)
+    lines += [
+        "Paired against PACE-2 (policy − PACE-2, mean over cells, bootstrap 95 % CI over cells). "
+        "Cells share traces across P, so they are not independent replicates; the Wilcoxon "
+        "p-values in the tables are descriptive only.",
+        "",
+        _table(pd.DataFrame(rows), "l" + "r" * 6),
+        "",
+    ]
+    if fd.exists():
+        dr = pd.read_csv(fd)
+        dr = dr.assign(Policy=dr.policy.map(label)).rename(columns={
+            "windows_above_T_after_change": "10 s windows above T (first 600 s)",
+            "peak_p99_over_T": "Peak window p99 / T"})  # fmt: skip
+        lines += [
+            "Recovery after a hot-set change (W4 s = 1.2; median over 5 seeds × 2 changes; "
+            "figure `paper/figures/t11_drift_recovery_w4synthetic.pdf`):",
+            "",
+            _table(dr[["P", "Policy", "10 s windows above T (first 600 s)",
+                       "Peak window p99 / T"]], "rlrr"),  # fmt: skip
+            "",
+        ]
+    lines += [
+        "Reading:",
+        "",
+        "- Wins: PACE-2 has the most on W2/W3 (4 of 12) and ties CheckCo* on synthetic "
+        "(5 + 2 shared each); on W1 PACE-lazy wins more (5 vs 4). PACE-2 is not a majority "
+        "winner in any group. It meets 0.9 in 10 of 14, 9 of 9 and 10 of 12 cells; Shuffle "
+        "and W-Choices* match or exceed that on W1 and W2/W3 at many more partials.",
+        "- **Where PACE-2 loses:** CheckCo* wins every P = 8 skew cell and the SLO-8 P = 8 cell "
+        "(fewer partials, still ≥ 0.9) and 3 W2/W3 cells, though its attainment is lower "
+        "overall (synthetic −0.26, W1 −0.14, W2/W3 −0.16). PACE-lazy wins 5 W1 cells and 2 "
+        "W2-cost cells by almost never splitting. Shuffle has higher attainment in every group "
+        "(+0.02 to +0.04) at 8–94× PACE-2's partials. Under cost CV 1 no policy reaches 0.9.",
+        "- The two SLO-factor-3 cells are infeasible: no scored policy meets the SLO in any "
+        "window there, so the tie rule gives every policy a shared win. They carry no "
+        "information about ranking.",
+        "- After a hot-set change PACE-2 is back under T within 2 windows (20 s) at P = 8 and "
+        "32; PACE and CheckCo* take 5–6 windows at P = 8 and 18–19 at P = 32. Shuffle never "
+        "exceeds T; Hash never recovers.",
+        "- pace_adaptive (exploratory): attainment equal or lower than PACE-2, partials "
+        "slightly lower on W4 and W1, unchanged on W2/W3, as in T10.",
+        "",
+    ]
+
+
 def measured(lines: list[str]) -> None:
     f = pd.read_csv(DATA / "fidelity.csv")
     lines += [
@@ -336,6 +439,7 @@ def render() -> str:
     fresh(lines)
     ablation(lines)
     adaptive(lines)
+    new_tier(lines)
     measured(lines)
     measured_timing(lines)
     gates(lines)
