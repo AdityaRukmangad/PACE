@@ -1,0 +1,16 @@
+name: t11_w4_skew
+tier: new
+notes: >
+  T11 NEW TIER (synthetic W4, new seeds; pilot 9-10, extended to 9-13 per docs/decisions.md
+  T11 protocol). (a) skew grid. Hot set reshuffled every 30 min, 1.5 h, 30 min warm-up.
+workloads:
+  - kind: w4
+    zipf: {s: [0.8, 1.0, 1.2, 1.4], n_keys: 100000, rate: 2000, duration_s: 5400, drift_period_s: 1800, drift_mode: shuffle, cost_cv: 0.0}
+    epoch_s: 10
+policies: [hash, salting, local_global, shuffle, pkg, dchoices, wchoices, checkco, pace,
+           {id: pace_lazy, policy: pace, kw: {lazy_split: true}},
+           {id: pace2, preset: pace2}, {id: pace_adaptive, preset: pace_adaptive}]
+P: [8, 32]
+seeds: [9, 10]
+eval: {load: 0.75, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}

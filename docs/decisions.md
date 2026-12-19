@@ -181,3 +181,38 @@ Each row: ID, question, answer, date, who decided. Defaults in TASKS.md apply un
   hypothesis (fewer partials at little cost) holds weakly: partials fall by ~2 %, at a
   consistent small loss of attainment. The decision stands: not adopted, PACE-2 stays the
   method; the variant is reported as exploratory.
+
+## 2026-12-19 — T11 protocol: data, slices, budget and statistics (fixed before any run)
+- **New real data (never seen before this entry):**
+  - W2 and W3 recorded from this session's container from 2026-12-19 13:57Z (W2) and
+    13:58Z (W3) for 3.5 h (`data/raw/{wiki,bsky}_t11`). Goat approved recording here; the
+    Wikimedia User-Agent contact is the project's GitHub URL.
+  - W1 days 43–59 of the 2-month NYC file, unused by any config so far.
+- **Slices (new tier, `fill_empty: true`):** 30 min warm-up + 2 h scored.
+  - W2/W3: from 5 min after the first window of the prepared trace (`from_s: 300`,
+    `to_s: 9300`). Keys as in the fresh evaluation: W2 wiki, wiki_title, and wiki with the
+    comment-length cost; W3 like_subject.
+  - W1: three slices at fixed spacing, days 45, 51 and 57, each from 17:00 local
+    (22:00Z; `from_s` = (day − 1)·86400 + 61200), 2.5 h; 60 s windows.
+  - Chosen by this rule without looking at the data.
+- **Synthetic (W4, new seeds 9–13):** hot set reshuffled every 30 min, 1.5 h, 30 min warm-up.
+  - (a) skew: s ∈ {0.8, 1.0, 1.2, 1.4} × P ∈ {8, 32};
+  - (b) variable cost: s 1.2, cost CV 1, P ∈ {8, 32};
+  - (c) SLO sweep: s 1.2, P ∈ {8, 32}, T = 3× and 8× the uncontended p99 (5× is in (a)).
+  - Budget: pilot with seeds 9–10. Extend to 9–13 unless the pilot's paired differences for
+    PACE-2 are already decided in every cell (same winner in both seeds); either way the
+    seed count is reported.
+- **Policies:** Hash, Salting, Local-global (reference, never scored), Shuffle, PKG,
+  D-Choices\*, W-Choices\*, CheckCo\*, PACE, PACE-lazy, PACE-2, and pace_adaptive
+  (exploratory, not adopted, excluded from the tally). Real-trace runs use evaluator seeds
+  1–3; W1 uses P ∈ {8, 16, 32} as before, W2/W3 P ∈ {8, 16, 32}.
+- **Statistics:**
+  - Per cell, seed means; a cell = (data set or variant, P, SLO).
+  - Scoring rule and the declared tie rule (attainment, then shared).
+  - Reported for every policy: Pareto counts, cells meeting 0.9, and mean extra partials.
+  - Paired differences against PACE-2 per cell, with the median and a 95 % bootstrap CI
+    (resampling cells; 10 000 draws, seed 11). Wilcoxon signed-rank over cells with a
+    non-zero difference, only when there are at least 6 such cells.
+  - Windows are not replicates.
+  - Synthetic, W1 and W2/W3 are reported separately, never pooled.
+- **Not "fresh":** this tier is called "new (T11)". The historical tally stays as produced.
