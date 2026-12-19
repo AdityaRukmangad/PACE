@@ -25,6 +25,7 @@ public final class PacePlanner {
   /**
    * @param loads upper-forecast load of each hot key, in insertion order
    * @param cold cold load per worker
+   * @param p number of workers (operator parallelism)
    * @param cap utilisation cap C
    * @param prev previous plan or null
    * @param hashWorker hash worker of every hot key

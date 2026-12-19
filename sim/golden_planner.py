@@ -40,12 +40,12 @@ def _case(rng: np.random.Generator):
         cold[0] = cap * 1.5
     hw = {k: int(rng.integers(p)) for k in keys}
     prm = PlannerParams(
-        g_min=float(rng.choice([0.05, 0.1, 0.2])),
-        eta=float(rng.choice([0.0, 0.05])),
-        chi=float(rng.choice([0.0, 0.2, 1.0])),
-        delta=0.05,
-        lazy=bool(rng.random() < 0.5),
-        balance=bool(rng.random() < 0.5),
+        min_piece_fraction=float(rng.choice([0.05, 0.1, 0.2])),
+        sticky_headroom=float(rng.choice([0.0, 0.05])),
+        churn_budget=float(rng.choice([0.0, 0.2, 1.0])),
+        overload_margin=0.05,
+        lazy_split=bool(rng.random() < 0.5),
+        balance_unsplit_keys=bool(rng.random() < 0.5),
     )
     total = float(sum(loads) * rng.uniform(0.7, 1.0) + cold.sum()) if rng.random() < 0.4 else None
     ld = {k: float(v) for k, v in zip(keys, loads, strict=True)}
@@ -67,8 +67,12 @@ def write(n: int = 300, seed: int = 20261218, out: Path = OUT) -> int:
         p, cap, prm, total, cold, ld, hw, prev = _case(rng)
         res: Plan = plan(ld, cold, p, cap, prev, hw, prm, total=total)
         t = "none" if total is None else repr(total)
-        head = f"case {i} {p} {cap!r} {prm.g_min!r} {prm.eta!r} {prm.chi!r} {prm.delta!r} {t}"
-        lines.append(f"{head} {int(prm.lazy)} {int(prm.balance)}")
+        settings = (
+            f"{prm.min_piece_fraction!r} {prm.sticky_headroom!r} {prm.churn_budget!r} "
+            f"{prm.overload_margin!r}"
+        )
+        head = f"case {i} {p} {cap!r} {settings} {t}"
+        lines.append(f"{head} {int(prm.lazy_split)} {int(prm.balance_unsplit_keys)}")
         lines.append("cold " + " ".join(repr(float(v)) for v in cold))
         lines += [f"load {k} {v!r} {hw[k]}" for k, v in ld.items()]
         if prev is not None:

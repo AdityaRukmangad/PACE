@@ -20,25 +20,30 @@ import numpy as np
 
 
 # ------------------------------------------------------------------ planner model
-def mg1_p99(rho: float, es: float, scv: float) -> float:
-    if rho >= 1:
+def mg1_p99(utilization: float, mean_service_s: float, service_scv: float) -> float:
+    """Approximate p99 response time (s) of an M/G/1 queue at ``utilization`` (ρ), with mean
+    service time E[S] in seconds and squared coefficient of variation C_s² of service time."""
+    if utilization >= 1:
         return math.inf
-    if rho <= 0.01:
-        return es
-    theta = es * (1 + scv) / (2 * (1 - rho))
-    return es + theta * math.log(100 * rho)
+    if utilization <= 0.01:
+        return mean_service_s
+    theta = mean_service_s * (1 + service_scv) / (2 * (1 - utilization))
+    return mean_service_s + theta * math.log(100 * utilization)
 
 
-def cap_for_slo(t_slo: float, es: float, scv: float, tol: float = 1e-6) -> float:
-    """Largest utilisation ρ* with mg1_p99(ρ*) <= T (bisection; p99 is increasing in ρ)."""
-    if mg1_p99(0.01, es, scv) > t_slo:
+def cap_for_slo(
+    slo_target_s: float, mean_service_s: float, service_scv: float, tol: float = 1e-6
+) -> float:
+    """Largest utilisation ρ* with mg1_p99(ρ*) <= T (bisection; p99 is increasing in ρ).
+    Returned as a fraction of one worker's capacity, in [0.01, 0.9999]."""
+    if mg1_p99(0.01, mean_service_s, service_scv) > slo_target_s:
         return 0.01
     lo, hi = 0.01, 0.9999
-    if mg1_p99(hi, es, scv) <= t_slo:
+    if mg1_p99(hi, mean_service_s, service_scv) <= slo_target_s:
         return hi
     while hi - lo > tol:
         mid = (lo + hi) / 2
-        if mg1_p99(mid, es, scv) <= t_slo:
+        if mg1_p99(mid, mean_service_s, service_scv) <= slo_target_s:
             lo = mid
         else:
             hi = mid
@@ -47,6 +52,9 @@ def cap_for_slo(t_slo: float, es: float, scv: float, tol: float = 1e-6) -> float
 
 @dataclass
 class SloController:
+    """Integral controller on the cap: C = clip(κ·ρ*, cap_lo, cap_hi), with κ corrected each
+    window from the observed p99. ``t_slo`` is the target T in seconds."""
+
     t_slo: float
     gamma: float = 0.3
     kappa: float = 1.0
@@ -61,6 +69,8 @@ class SloController:
     history: list = field(default_factory=list)
 
     def update(self, es: float, scv: float, p99_obs: float | None, at_risk: bool) -> float:
+        """New utilisation cap from the last window's mean service time ``es`` (s), its squared
+        CV ``scv``, observed p99 (s, None before the first window) and the at-risk flag."""
         if self.feedback and p99_obs is not None and p99_obs > 0:
             ratio = min(p99_obs / (self.setpoint * self.t_slo), 1e6)
             # anti-windup by conditional integration: while the plan is at risk (cap below the

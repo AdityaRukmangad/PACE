@@ -47,7 +47,7 @@ class Context:
     """What the evaluator tells a policy: P, keys, per-key true cost (cost units), the time per
     cost unit tau (s), epoch length (s), sources, seed."""
 
-    p: int
+    num_workers: int
     keys: list[str]
     cost: np.ndarray
     tau: float
@@ -66,8 +66,10 @@ class Policy:
 
     def reset(self, ctx: Context) -> None:
         self.ctx = ctx
-        self.p = ctx.p
-        self.hw = flink_operator_index(ctx.keys, ctx.p)  # hash worker of every key
+        self.num_workers = ctx.num_workers
+        self.hash_worker = flink_operator_index(
+            ctx.keys, ctx.num_workers
+        )  # hash worker of every key
 
     def route_epoch(
         self, e: int, start: int, key_idx: np.ndarray, count: np.ndarray
@@ -89,7 +91,7 @@ class HashPolicy(Policy):
     name = "hash"
 
     def route_epoch(self, e, start, key_idx, count):
-        return EpochResult(key_idx, self.hw[key_idx], count)
+        return EpochResult(key_idx, self.hash_worker[key_idx], count)
 
 
 class LocalGlobalPolicy(HashPolicy):
@@ -112,7 +114,7 @@ class LocalGlobalPolicy(HashPolicy):
         pk = count / n if n else count * 0.0
         combined = s * batches * (1 - (1 - pk) ** size)
         combined = np.minimum(count, np.maximum(1, np.round(combined))).astype(np.int64)
-        return EpochResult(key_idx, self.hw[key_idx], combined, {"raw_records": n})
+        return EpochResult(key_idx, self.hash_worker[key_idx], combined, {"raw_records": n})
 
 
 class ShufflePolicy(Policy):
@@ -126,7 +128,7 @@ class ShufflePolicy(Policy):
         self.ptr = 0
 
     def route_epoch(self, e, start, key_idx, count):
-        p = self.p
+        p = self.num_workers
         ks, ws, cs = [], [], []
         for k, c in zip(key_idx.tolist(), count.tolist(), strict=True):
             full, rem = divmod(c, p)
@@ -160,20 +162,20 @@ class StaticSaltingPolicy(Policy):
     def route_epoch(self, e, start, key_idx, count):
         if self.salts is None and e >= self.profile_epochs:
             share = self.prof / max(1.0, self.prof.sum())
-            hot = np.flatnonzero(share > (1 + self.eps) / self.p)
+            hot = np.flatnonzero(share > (1 + self.eps) / self.num_workers)
             self.salts = {}
             for k in hot:
-                s = min(self.p, math.ceil(share[k] * self.p / (1 + self.eps)))
+                s = min(self.num_workers, math.ceil(share[k] * self.num_workers / (1 + self.eps)))
                 names = [f"{self.ctx.keys[k]}#{j}" for j in range(s)]
-                self.salts[int(k)] = flink_operator_index(names, self.p)
+                self.salts[int(k)] = flink_operator_index(names, self.num_workers)
         if self.salts is None:
             np.add.at(self.prof, key_idx, count)
-            return EpochResult(key_idx, self.hw[key_idx], count)
+            return EpochResult(key_idx, self.hash_worker[key_idx], count)
         ks, ws, cs = [], [], []
         for k, c in zip(key_idx.tolist(), count.tolist(), strict=True):
             tgt = self.salts.get(k)
             if tgt is None:
-                ks.append(k), ws.append(int(self.hw[k])), cs.append(c)
+                ks.append(k), ws.append(int(self.hash_worker[k])), cs.append(c)
             else:
                 for w, part in zip(tgt.tolist(), split_even(c, len(tgt)).tolist(), strict=True):
                     ks.append(k), ws.append(w), cs.append(part)
@@ -189,8 +191,8 @@ class _UnitReplay(Policy):
     def reset(self, ctx):
         super().reset(ctx)
         self.s = ctx.sources
-        self.local = [[0.0] * ctx.p for _ in range(self.s)]
-        ch = murmur_choices(ctx.keys, ctx.p, PKG_SEEDS)
+        self.local = [[0.0] * ctx.num_workers for _ in range(self.s)]
+        ch = murmur_choices(ctx.keys, ctx.num_workers, PKG_SEEDS)
         self.c1, self.c2 = ch[:, 0].tolist(), ch[:, 1].tolist()
 
     def _units(self, e, key_idx, count):
@@ -216,7 +218,7 @@ class _UnitReplay(Policy):
         self._before_epoch(key_idx, count)
         uk, size = self._units(e, key_idx, count)
         acc: dict[int, int] = {}
-        p, s_n = self.p, self.s
+        p, s_n = self.num_workers, self.s
         for i, (k, sz) in enumerate(zip(uk, size, strict=True)):
             loc = self.local[i % s_n]
             w = self._choose(k, loc)
@@ -260,7 +262,7 @@ class _HeadPolicy(_UnitReplay):
         self.head = set()
         if tot > 0:
             f = self.seen / tot
-            self.head = set(np.flatnonzero(f >= self.theta_factor / self.p).tolist())
+            self.head = set(np.flatnonzero(f >= self.theta_factor / self.num_workers).tolist())
             self._on_head(f)
 
     def _on_head(self, f):
@@ -279,7 +281,7 @@ class DChoicesPolicy(_HeadPolicy):
 
     def _on_head(self, f):
         hf = np.sort(f[list(self.head)])[::-1] if self.head else np.zeros(0)
-        p, eps = self.p, self.eps
+        p, eps = self.num_workers, self.eps
         d = 2
         if hf.size:
             d = max(2, math.ceil(hf[0] * p / (1 + eps)))
@@ -298,7 +300,7 @@ class DChoicesPolicy(_HeadPolicy):
         c = self._dch.get(k)
         if c is None or len(c) < self.d:
             seeds = PKG_SEEDS + tuple(101 + i for i in range(max(0, self.d - 2)))
-            c = murmur_choices([self.ctx.keys[k]], self.p, seeds)[0].tolist()
+            c = murmur_choices([self.ctx.keys[k]], self.num_workers, seeds)[0].tolist()
             self._dch[k] = c
         return min(c[: self.d], key=lambda w: loc[w])
 
@@ -313,7 +315,7 @@ class WChoicesPolicy(_HeadPolicy):
     def _choose(self, k, loc):
         if k not in self.head:
             return super()._choose(k, loc)
-        return min(range(self.p), key=lambda w: loc[w])
+        return min(range(self.num_workers), key=lambda w: loc[w])
 
     def describe(self):
         return super().describe() | {"provisional": True}
@@ -333,30 +335,32 @@ class CheckCoPolicy(Policy):
 
     def reset(self, ctx):
         super().reset(ctx)
-        self.table: dict[int, list[int]] = {}
+        self.routing_table: dict[int, list[int]] = {}
 
     def route_epoch(self, e, start, key_idx, count):
-        res = _route_with_table(self.table, self.hw, key_idx, count)
+        res = _route_with_table(self.routing_table, self.hash_worker, key_idx, count)
         # re-plan for the next epoch from this epoch's merged counts
         order = np.argsort(-count, kind="stable")
         top = order[: self.k]
         total = float(count.sum())
-        L = total / self.p if total else 1.0
-        cold = np.bincount(self.hw[np.delete(key_idx, top)], weights=np.delete(count, top),
-                           minlength=self.p).astype(float)  # fmt: skip
+        L = total / self.num_workers if total else 1.0
+        cold = np.bincount(self.hash_worker[np.delete(key_idx, top)], weights=np.delete(count, top),
+                           minlength=self.num_workers).astype(float)  # fmt: skip
         loads = cold.copy()
         pieces = []
         for i in top:
-            s = min(self.p, max(1, math.ceil(count[i] / L)))
+            s = min(self.num_workers, max(1, math.ceil(count[i] / L)))
             pieces += [(count[i] / s, int(key_idx[i]), j, s) for j in range(s)]
         pieces.sort(key=lambda t: (-t[0], t[1], t[2]))
         table: dict[int, list[int]] = {}
         for size, k, _j, _s in pieces:
             used = table.setdefault(k, [])
-            w = min((i for i in range(self.p) if i not in used), key=lambda i: (loads[i], i))
+            w = min(
+                (i for i in range(self.num_workers) if i not in used), key=lambda i: (loads[i], i)
+            )
             used.append(w)
             loads[w] += size
-        self.table = table
+        self.routing_table = table
         return res
 
 
@@ -441,19 +445,19 @@ class PacePolicy(Policy):
     def reset(self, ctx):
         super().reset(ctx)
         c = self.cfg
-        self.fc = Forecaster(q=c.q, track=2 * c.k, seasonal=c.forecast, quantile=c.quantile)
+        self.forecaster = Forecaster(q=c.q, track=2 * c.k, seasonal=c.forecast, quantile=c.quantile)
         rng = np.random.default_rng([ctx.seed, 99])
         noise = rng.normal(0, c.cost_noise, len(ctx.keys)) if c.cost_noise else 0.0
         self.cost_table = np.maximum(1e-9, ctx.cost * (1 + noise))
         self.key_pos = {k: i for i, k in enumerate(ctx.keys)}
         self.params = PlannerParams(
-            g_min=c.g_min,
-            eta=c.eta if c.stickiness else 0.0,
-            chi=c.chi if c.churn_limit else 1.0,
-            lazy=c.lazy_split,
-            balance=c.balance,
+            min_piece_fraction=c.g_min,
+            sticky_headroom=c.eta if c.stickiness else 0.0,
+            churn_budget=c.chi if c.churn_limit else 1.0,
+            lazy_split=c.lazy_split,
+            balance_unsplit_keys=c.balance,
         )
-        self.params_lazy = dataclasses.replace(self.params, lazy=True)
+        self.params_lazy = dataclasses.replace(self.params, lazy_split=True)
         # without an SLO (latency not modelled) the SLO modes fall back to the fixed-ε cap
         use_slo = c.slo and c.t_slo is not None
         self.ctrl = (
@@ -461,82 +465,119 @@ class PacePolicy(Policy):
             if use_slo
             else None
         )
-        self.prev: Plan | None = None
-        self.table: dict[int, list[int]] = {}
-        self.prev_cold = np.zeros(self.p)
+        self.previous_plan: Plan | None = None
+        self.routing_table: dict[int, list[int]] = {}
+        self.prev_cold = np.zeros(self.num_workers)
         self.prev_total = 0.0
         self.log: list[dict] = []
         self._stats: dict | None = None
         self._truth: dict | None = None
-        self._n_per_worker = float("inf")
+        self._records_per_worker = float("inf")
 
-    def _util(self, counts: float, k: int | None) -> float:
-        """Utilisation units: tuples × cost × tau / epoch length."""
+    def _utilization(self, counts: float, k: int | None) -> float:
+        """Utilisation of ``counts`` records of key index ``k`` over one window:
+        records × cost units × seconds per cost unit (tau) / window seconds. With ``cost`` off,
+        or ``k`` None, the trace's mean cost per record is used."""
         c = self.cost_table[k] if (self.cfg.cost and k is not None) else self._mean_cost
         return counts * c * self.ctx.tau / self.ctx.epoch_s
 
     def _plan(self, start: int) -> None:
+        """Build the routing table for the window starting at ``start`` (ms), from the forecast
+        of earlier windows only (``oracle`` is a non-causal diagnostic)."""
         if self.cfg.oracle and self._truth is not None:
-            point = upper = self._truth
-            r_hat = float(sum(self._truth.values()))
+            point_counts = upper_counts = self._truth
+            total_records = float(sum(self._truth.values()))
         else:
-            point, upper, r_hat = self.fc.forecast(start)
-        self.table = {}
-        if not upper:
+            point_counts, upper_counts, total_records = self.forecaster.forecast(start)
+        self.routing_table = {}
+        if not upper_counts:
             return
-        hot = sorted(
-            upper,
-            key=lambda k: -upper[k] * (self.cost_table[self.key_pos[k]] if self.cfg.cost else 1),
-        )
-        hot = hot[: self.cfg.k]
+
+        def cost_of(k: str) -> float:
+            return self.cost_table[self.key_pos[k]] if self.cfg.cost else 1
+
+        hot_keys = sorted(upper_counts, key=lambda k: -upper_counts[k] * cost_of(k))
+        hot_keys = hot_keys[: self.cfg.k]
         if self.cfg.pooled_margin:
-            m = {k: max(0.0, upper[k] - point.get(k, 0.0)) for k in hot}
-            tot_m = sum(m.values())
-            f = math.sqrt(sum(v * v for v in m.values())) / tot_m if tot_m > 0 else 0.0
-            src = {k: point.get(k, 0.0) + f * m[k] for k in hot}
+            # M: the total margin of independent per-key errors grows like sqrt(sum m²), not sum m
+            margin = {k: max(0.0, upper_counts[k] - point_counts.get(k, 0.0)) for k in hot_keys}
+            total_margin = sum(margin.values())
+            pool_factor = (
+                math.sqrt(sum(v * v for v in margin.values())) / total_margin
+                if total_margin > 0
+                else 0.0
+            )
+            planned_counts = {
+                k: point_counts.get(k, 0.0) + pool_factor * margin[k] for k in hot_keys
+            }
         else:
-            src = point if self.cfg.point_loads else upper
-        loads = {k: self._util(src[k], self.key_pos[k]) for k in hot}
-        scale = r_hat / self.prev_total if self.prev_total else 1.0
-        cold = (self.prev_cold * scale).tolist()
-        total = sum(self._util(point[k], self.key_pos[k]) for k in hot) + sum(cold)
-        mean_load = total / self.p
+            planned_counts = point_counts if self.cfg.point_loads else upper_counts
+        key_loads = {k: self._utilization(planned_counts[k], self.key_pos[k]) for k in hot_keys}
+        # cold load: last window's cold load per worker, scaled to the forecast total
+        scale = total_records / self.prev_total if self.prev_total else 1.0
+        cold_loads = (self.prev_cold * scale).tolist()
+        total_load = sum(
+            self._utilization(point_counts[k], self.key_pos[k]) for k in hot_keys
+        ) + sum(cold_loads)
+        mean_load = total_load / self.num_workers
         if self.ctrl is not None:
             st = self._stats or {}
-            at_risk = bool(self.prev and self.prev.at_risk)
+            at_risk = bool(self.previous_plan and self.previous_plan.at_risk)
             es, scv = st.get("es", self._es0), st.get("scv", self._scv0)
-            cap = self.ctrl.update(es, scv, st.get("p99"), at_risk)
+            utilization_cap = self.ctrl.update(es, scv, st.get("p99"), at_risk)
         else:
-            cap = (1 + self.cfg.eps) * mean_load
+            utilization_cap = (1 + self.cfg.eps) * mean_load
         if self.cfg.fs_z > 0:
-            cap = finite_sample_cap(cap, self._util(1.0, None), self.cfg.fs_z)
-        self._n_per_worker = r_hat / self.p
-        hw = {k: int(self.hw[self.key_pos[k]]) for k in hot}
+            utilization_cap = finite_sample_cap(
+                utilization_cap, self._utilization(1.0, None), self.cfg.fs_z
+            )
+        self._records_per_worker = total_records / self.num_workers
+        hot_hash_worker = {k: int(self.hash_worker[self.key_pos[k]]) for k in hot_keys}
         if self.cfg.drain > 0 and self._stats and "backlog" in self._stats:
-            bl = np.asarray(self._stats["backlog"], float) / self.ctx.epoch_s * self.cfg.drain
-            cold = (np.asarray(cold, float) + bl).tolist()
-            total += float(bl.sum())
+            # D: backlog (s of work) left on each worker, spread over this window, counts as load
+            backlog_load = (
+                np.asarray(self._stats["backlog"], float) / self.ctx.epoch_s * self.cfg.drain
+            )
+            cold_loads = (np.asarray(cold_loads, float) + backlog_load).tolist()
+            total_load += float(backlog_load.sum())
+
+        def plan_with(params: PlannerParams) -> Plan:
+            return plan(
+                key_loads,
+                cold_loads,
+                self.num_workers,
+                utilization_cap,
+                self.previous_plan,
+                hot_hash_worker,
+                params,
+                total=total_load,
+            )
+
         if self.cfg.lazy_fallback:
-            pl = plan(loads, cold, self.p, cap, self.prev, hw, self.params_lazy, total=total)
-            if pl.short:
-                pl = plan(loads, cold, self.p, cap, self.prev, hw, self.params, total=total)
+            new_plan = plan_with(self.params_lazy)
+            if new_plan.short:
+                new_plan = plan_with(self.params)
         else:
-            pl = plan(loads, cold, self.p, cap, self.prev, hw, self.params, total=total)
+            new_plan = plan_with(self.params)
         self.log.append(
             {
                 "start": start,
-                "cap": pl.cap,
-                "at_risk": pl.at_risk,
-                "fanout_extra": pl.fanout_extra,
-                "pred_lambda": pl.pred_lambda(),
-                "churn": pl.churn(self.prev),
-                "hot": len(hot),
-                "short": pl.short,
+                "cap": new_plan.cap,
+                "at_risk": new_plan.at_risk,
+                "fanout_extra": new_plan.fanout_extra,
+                "pred_lambda": new_plan.pred_lambda(),
+                "churn": new_plan.churn(self.previous_plan),
+                "hot": len(hot_keys),
+                "short": new_plan.short,
             }
         )
-        self.prev = pl
-        self.table = {self.key_pos[k]: ws for k, ws in pl.workers.items() if len(ws) > 1
-                      or ws[0] != hw[k]}  # fmt: skip
+        self.previous_plan = new_plan
+        # only keys whose routing differs from hashing need a table entry
+        self.routing_table = {
+            self.key_pos[k]: ws
+            for k, ws in new_plan.workers.items()
+            if len(ws) > 1 or ws[0] != hot_hash_worker[k]
+        }
 
     def route_epoch(self, e, start, key_idx, count):
         if e == 0:
@@ -557,68 +598,76 @@ class PacePolicy(Policy):
         self._plan(start)
         if self.cfg.escalate > 0:
             res = self._route_per_record(e, key_idx, count, escalate=True)
-        elif self.cfg.per_record and self._n_per_worker < self.cfg.n_min:
+        elif self.cfg.per_record and self._records_per_worker < self.cfg.n_min:
             res = self._route_per_record(e, key_idx, count)
         else:
-            res = _route_with_table(self.table, self.hw, key_idx, count)
-        prev_w = self.prev.workers if self.prev is not None else {}
+            res = _route_with_table(self.routing_table, self.hash_worker, key_idx, count)
+        prev_w = self.previous_plan.workers if self.previous_plan is not None else {}
         kl, cl = key_idx.tolist(), count.tolist()
-        cold_mask = np.array([k not in self.table and self.ctx.keys[k] not in prev_w for k in kl])
+        cold_mask = np.array(
+            [k not in self.routing_table and self.ctx.keys[k] not in prev_w for k in kl]
+        )
         ck, cc = key_idx[cold_mask].tolist(), count[cold_mask].tolist()
-        util = [self._util(c, k) for k, c in zip(ck, cc, strict=True)]
+        util = [self._utilization(c, k) for k, c in zip(ck, cc, strict=True)]
         self.prev_cold = np.bincount(
-            self.hw[key_idx[cold_mask]], weights=util, minlength=self.p
+            self.hash_worker[key_idx[cold_mask]], weights=util, minlength=self.num_workers
         ).astype(float)
         self.prev_total = float(count.sum())
-        self.fc.observe(start, {self.ctx.keys[k]: int(c) for k, c in zip(kl, cl, strict=True)})
+        self.forecaster.observe(
+            start, {self.ctx.keys[k]: int(c) for k, c in zip(kl, cl, strict=True)}
+        )
         if self.log:
             res.info = self.log[-1]
         return res
 
     def _route_per_record(self, e, key_idx, count, escalate: bool = False) -> EpochResult:
-        """C: records in random arrival order, round-robin over S sources; each source keeps
-        its own cost-weighted send counts for the current window (as the choice baselines
-        keep local counts). A split key's record goes to the holder with the lowest local
-        load; an unsplit key's record goes to its planned (or hashed) worker."""
+        """Route record by record (C, and E when ``escalate``). Records arrive in random order,
+        dealt round-robin over the sources; each source keeps its own cost-weighted send counts
+        for the current window (as the choice baselines keep local counts). A split key's record
+        goes to the holder with the lowest local load (or rotates over its holders when
+        ``holder_choice`` is off); an unsplit key's record goes to its planned (or hash) worker,
+        unless E spreads it because its count passed the threshold."""
         n = int(count.sum())
         unit = max(1, math.ceil(n / 20_000))  # as the choice baselines: at most 20 000 units
         n_units = -(-count.astype(np.int64) // unit)
-        uk = np.repeat(key_idx, n_units)
-        size = np.full(uk.size, unit, dtype=np.int64)
+        unit_key = np.repeat(key_idx, n_units)
+        size = np.full(unit_key.size, unit, dtype=np.int64)
         last = np.cumsum(n_units) - 1
         size[last] = count - (n_units - 1) * unit
-        order = np.random.default_rng([self.ctx.seed, e, 7]).permutation(uk.size)
-        uk, size = uk[order].tolist(), size[order].tolist()
-        s_n, p = self.ctx.sources, self.p
-        local = [[0.0] * p for _ in range(s_n)]
-        seen = [dict() for _ in range(s_n)]
-        rot = [dict() for _ in range(s_n)]
-        thr = self.cfg.escalate * self._n_per_worker if escalate else float("inf")
-        cw = self.cost_table if self.cfg.cost else np.ones(len(self.cost_table))
-        acc: dict[int, int] = {}
-        for i, (k, sz) in enumerate(zip(uk, size, strict=True)):
-            tgt = self.table.get(k)
-            src = i % s_n
-            loc = local[src]
-            if tgt and len(tgt) > 1:
+        order = np.random.default_rng([self.ctx.seed, e, 7]).permutation(unit_key.size)
+        unit_key, size = unit_key[order].tolist(), size[order].tolist()
+        num_sources, num_workers = self.ctx.sources, self.num_workers
+        source_load = [[0.0] * num_workers for _ in range(num_sources)]
+        source_key_count = [dict() for _ in range(num_sources)]
+        rotation = [dict() for _ in range(num_sources)]
+        escalate_threshold = (
+            self.cfg.escalate * self._records_per_worker if escalate else float("inf")
+        )
+        cost_weight = self.cost_table if self.cfg.cost else np.ones(len(self.cost_table))
+        sent: dict[int, int] = {}  # key index × P + worker -> records
+        for i, (k, sz) in enumerate(zip(unit_key, size, strict=True)):
+            holders = self.routing_table.get(k)
+            src = i % num_sources
+            loc = source_load[src]
+            if holders and len(holders) > 1:
                 if self.cfg.holder_choice:
-                    w = min(tgt, key=lambda x: loc[x])
+                    w = min(holders, key=lambda x: loc[x])
                 else:
-                    r = rot[src].get(k, 0)
-                    rot[src][k] = r + 1
-                    w = tgt[(r + src) % len(tgt)]
+                    r = rotation[src].get(k, 0)
+                    rotation[src][k] = r + 1
+                    w = holders[(r + src) % len(holders)]
             else:
-                w = tgt[0] if tgt else int(self.hw[k])
+                w = holders[0] if holders else int(self.hash_worker[k])
                 if escalate:
-                    c_seen = seen[src].get(k, 0) + sz
-                    seen[src][k] = c_seen
-                    if c_seen * s_n > thr:
-                        w = min(range(p), key=lambda x: loc[x])
-            loc[w] += cw[k] * sz
-            acc[k * p + w] = acc.get(k * p + w, 0) + sz
-        kw = np.fromiter(acc.keys(), dtype=np.int64, count=len(acc))
-        cnt = np.fromiter(acc.values(), dtype=np.int64, count=len(acc))
-        return EpochResult(kw // p, kw % p, cnt)
+                    seen = source_key_count[src].get(k, 0) + sz
+                    source_key_count[src][k] = seen
+                    if seen * num_sources > escalate_threshold:
+                        w = min(range(num_workers), key=lambda x: loc[x])
+            loc[w] += cost_weight[k] * sz
+            sent[k * num_workers + w] = sent.get(k * num_workers + w, 0) + sz
+        kw = np.fromiter(sent.keys(), dtype=np.int64, count=len(sent))
+        cnt = np.fromiter(sent.values(), dtype=np.int64, count=len(sent))
+        return EpochResult(kw // num_workers, kw % num_workers, cnt)
 
     def feedback(self, e, stats):
         self._stats = stats
@@ -626,6 +675,21 @@ class PacePolicy(Policy):
     def describe(self):
         return {"policy": self.name, **{k: v for k, v in self.cfg.__dict__.items()}}
 
+
+# Named parameter sets for PacePolicy, referenced from configs as {id: ..., preset: <name>}.
+# PACE-2 was frozen on 2026-12-18 on tuning data only (docs/decisions.md, "Second revision");
+# never change these values: they define the evaluated method.
+PRESETS: dict[str, dict] = {
+    "pace2": {
+        "per_record": True,  # C (with E on, every record takes the per-record path)
+        "n_min": 100,
+        "drain": 1.0,  # D
+        "escalate": 1.0,  # E
+        "balance": True,  # P
+        "pooled_margin": True,  # M
+        "slo_setpoint": 0.9,
+    },
+}
 
 POLICIES = {
     "hash": HashPolicy,

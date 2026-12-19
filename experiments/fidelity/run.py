@@ -69,7 +69,7 @@ def simulate(ec, policy, p, epoch_s, sources):
 
     def hook(e, start, pol, res):
         loads.append(res.loads(p))
-        hw = pol.hw[res.key_idx]
+        hw = pol.hash_worker[res.key_idx]
         moved = np.unique(res.key_idx[res.worker != hw])
         for k in moved.tolist():
             sel = res.key_idx == k

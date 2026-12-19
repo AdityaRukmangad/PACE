@@ -1,8 +1,8 @@
 """Scores any policy on a trace's per-epoch key counts, identically for all policies.
 
 Units: each key k has a cost c_k in cost units (mean 1 over records). One cost unit takes tau
-seconds, chosen so that perfectly balanced workers run at utilisation ``load`` on average over the
-trace (busy periods then exceed it). Per epoch:
+seconds (see ``time_scale``), chosen so that perfectly balanced workers run at utilisation
+``load`` on average over the trace (busy periods then exceed it). Per epoch:
   λ_count, λ_cost   max/mean worker load in tuples and in busy time (λ_cost drives throughput)
   F                 fan-out: (key, worker) pairs with traffic = partial records per window
   latency           exact FIFO queue per worker (sim.queueing), Poisson arrivals within the epoch,
@@ -47,15 +47,18 @@ def _lognormal(rng, n, cv):
     return rng.lognormal(-s2 / 2, math.sqrt(s2), n)
 
 
-def time_scale(ec: EpochCounts, cost: np.ndarray, p: int, cfg: EvalConfig) -> float:
+def time_scale(ec: EpochCounts, cost: np.ndarray, num_workers: int, cfg: EvalConfig) -> float:
+    """Seconds per cost unit (tau), chosen so that perfectly balanced workers run at utilisation
+    ``cfg.load`` in the mean (or 95th-percentile) epoch of the trace."""
     per_epoch = np.add.reduceat(ec.count * cost[ec.key_idx], ec.offsets[:-1])
     if cfg.load_ref not in ("mean", "p95"):
         raise ValueError(f"load_ref must be mean or p95, not {cfg.load_ref!r}")
     mass = per_epoch.mean() if cfg.load_ref == "mean" else np.percentile(per_epoch, 95)
-    return cfg.load * p * cfg.epoch_s / mass
+    return cfg.load * num_workers * cfg.epoch_s / mass
 
 
 def uncontended_p99(ec: EpochCounts, cost: np.ndarray, tau: float, cfg: EvalConfig) -> float:
+    """p99 of the service time alone (s): the latency with no queueing at all."""
     rng = np.random.default_rng([cfg.seed, 5])
     per_key = np.bincount(ec.key_idx, weights=ec.count, minlength=cost.size)
     ks = rng.choice(cost.size, size=200_000, p=per_key / per_key.sum())
@@ -65,13 +68,16 @@ def uncontended_p99(ec: EpochCounts, cost: np.ndarray, tau: float, cfg: EvalConf
 def evaluate(
     ec: EpochCounts,
     policy: str,
-    p: int,
+    num_workers: int,
     cost: np.ndarray,
     cfg: EvalConfig,
     on_epoch=None,
     **policy_kw,
 ) -> tuple[pd.DataFrame, dict]:
-    """``on_epoch(e, start, policy_obj, result)`` is called after routing each epoch."""
+    """Route every epoch of ``ec`` with ``policy`` on ``num_workers`` workers and score it.
+    Returns one row per epoch and a summary over epochs >= ``cfg.eval_from``. Latencies are in
+    seconds. ``on_epoch(e, start, policy_obj, result)`` is called after routing each epoch."""
+    p = num_workers
     tau = time_scale(ec, cost, p, cfg)
     t_slo = cfg.slo_factor * uncontended_p99(ec, cost, tau, cfg) if cfg.latency else None
     if policy.startswith("pace"):

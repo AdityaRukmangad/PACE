@@ -38,6 +38,7 @@ import yaml
 from ingest.zipf_gen import ZipfConfig
 from sim.data import EpochCounts, load_epoch_counts
 from sim.evaluate import EvalConfig, evaluate
+from sim.policies import PRESETS
 from sim.synth import synth_cost, synth_epochs
 
 RESULTS = Path("experiments/results")
@@ -55,6 +56,10 @@ def _policies(cfg: dict) -> list[dict]:
     for p in cfg["policies"]:
         spec = {"id": p, "policy": p, "kw": {}} if isinstance(p, str) else dict(p)
         spec.setdefault("kw", {})
+        preset = spec.pop("preset", None)  # named PACE settings, sim.policies.PRESETS
+        if preset is not None:
+            spec.setdefault("policy", "pace")
+            spec["kw"] = {**PRESETS[preset], **spec["kw"]}
         if spec["policy"].startswith("pace"):
             spec["kw"] = {**pace_kw, **spec["kw"]}
         out.append(spec)

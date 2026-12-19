@@ -8,7 +8,7 @@ workloads:
   - {kind: file, path: data/epochs/w2_fresh_wiki_e10s.parquet, epoch_s: 10, cost: keystats, cost_col: text_len_mean}
 policies: [hash, salting, local_global, shuffle, pkg, dchoices, wchoices, checkco, pace,
            {id: pace_lazy, policy: pace, kw: {lazy_split: true}},
-           {id: pace2, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, escalate: 1.0, balance: true, pooled_margin: true, slo_setpoint: 0.9}}]
+           {id: pace2, preset: pace2}]
 P: [8, 16, 32]
 seeds: [1, 2, 3]
 eval: {load: 0.75, load_ref: p95, slo_factor: 5, eval_from_s: 1800}

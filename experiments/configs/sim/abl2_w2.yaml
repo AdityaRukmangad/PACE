@@ -9,11 +9,11 @@ seeds: [1, 2, 3]
 eval: {load: 0.75, load_ref: p95, slo_factor: 5, eval_from_s: 1800}
 policies:
   - pace
-  - {id: pace2, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, escalate: 1.0, balance: true, pooled_margin: true, slo_setpoint: 0.9}}
-  - {id: pace2_noc, policy: pace, kw: {holder_choice: false, per_record: true, n_min: 100, drain: 1.0, escalate: 1.0, balance: true, pooled_margin: true, slo_setpoint: 0.9}}
-  - {id: pace2_nod, policy: pace, kw: {per_record: true, n_min: 100, drain: 0.0, escalate: 1.0, balance: true, pooled_margin: true, slo_setpoint: 0.9}}
-  - {id: pace2_noe, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, escalate: 0.0, balance: true, pooled_margin: true, slo_setpoint: 0.9}}
-  - {id: pace2_nop, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, escalate: 1.0, balance: false, pooled_margin: true, slo_setpoint: 0.9}}
-  - {id: pace2_nom, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, escalate: 1.0, balance: true, pooled_margin: false, slo_setpoint: 0.9}}
-  - {id: pace2_b08, policy: pace, kw: {per_record: true, n_min: 100, drain: 1.0, escalate: 1.0, balance: true, pooled_margin: true, slo_setpoint: 0.8}}
+  - {id: pace2, preset: pace2}
+  - {id: pace2_noc, preset: pace2, kw: {holder_choice: false}}
+  - {id: pace2_nod, preset: pace2, kw: {drain: 0.0}}
+  - {id: pace2_noe, preset: pace2, kw: {escalate: 0.0}}
+  - {id: pace2_nop, preset: pace2, kw: {balance: false}}
+  - {id: pace2_nom, preset: pace2, kw: {pooled_margin: false}}
+  - {id: pace2_b08, preset: pace2, kw: {slo_setpoint: 0.8}}
 pace_defaults: {cost_noise: 0.1}

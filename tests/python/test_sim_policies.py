@@ -35,7 +35,7 @@ def test_local_global_emits_partials_on_the_hash_worker():
     pol.reset(ctx(ec, 8))
     start, k, c = next(ec.epochs())
     r = pol.route_epoch(0, start, k, c)
-    assert np.array_equal(r.key_idx, k) and np.array_equal(r.worker, pol.hw[k])
+    assert np.array_equal(r.key_idx, k) and np.array_equal(r.worker, pol.hash_worker[k])
     assert (r.count >= 1).all() and (r.count <= c).all() and r.count.sum() < c.sum()
     assert r.count[np.argmax(c)] <= 8  # at most one partial per (source, batch) for the top key
 
@@ -193,7 +193,7 @@ def test_pace_low_rate_fixes_conserve_records_and_respect_holders(kw):
             want = np.bincount(k, weights=c, minlength=len(ec.keys))
             assert np.array_equal(got, want)
             for key, w in zip(r.key_idx.tolist(), r.worker.tolist(), strict=True):
-                allowed = pol.table.get(key) or [int(pol.hw[key])]
+                allowed = pol.routing_table.get(key) or [int(pol.hash_worker[key])]
                 assert w in allowed  # C only chooses among the plan's holders
             out.append(r.loads(8))
         runs.append(np.array(out))
@@ -220,7 +220,7 @@ def test_pace_escalation_spreads_an_unplanned_hot_key_and_conserves_records():
     pol = make_policy("pace", t_slo=1.0, escalate=0.5)
     pol.reset(ctx(ec, 8, seed=3))
     for e, (start, k, c) in enumerate(ec.epochs()):
-        pol.table = {}  # force "no plan": every key is unplanned
+        pol.routing_table = {}  # force "no plan": every key is unplanned
         r = pol.route_epoch(e, start, k, c)
         got = np.bincount(r.key_idx, weights=r.count, minlength=len(ec.keys))
         assert np.array_equal(got, np.bincount(k, weights=c, minlength=len(ec.keys)))
@@ -235,7 +235,7 @@ def test_pace_holder_rotation_splits_evenly_when_holder_choice_is_off():
     for e, (start, k, c) in enumerate(ec.epochs()):
         top = int(k[np.argmax(c)])
         pol.route_epoch(e, start, k, c)  # builds a plan
-        pol.table = {top: [1, 5]}  # force a two-holder split of the hottest key
+        pol.routing_table = {top: [1, 5]}  # force a two-holder split of the hottest key
         r = pol._route_per_record(e, k, c, escalate=True)
         got = np.bincount(r.key_idx, weights=r.count, minlength=len(ec.keys))
         assert np.array_equal(got, np.bincount(k, weights=c, minlength=len(ec.keys)))
