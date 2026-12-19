@@ -1,0 +1,17 @@
+name: tune_t10_w4
+notes: >
+  TUNING (not an evaluation) of pace_adaptive's margin (T10) on the W4 tuning seed 101 (never
+  evaluated). Synthetic. Selection rule fixed beforehand in docs/decisions.md (2026-12-19, T10).
+workloads:
+  - kind: w4
+    zipf: {s: [0.8, 1.2, 1.4], n_keys: 100000, rate: 2000, duration_s: 5400, drift_period_s: 1800, drift_mode: shuffle, cost_cv: 0.0}
+    epoch_s: 10
+policies:
+  - {id: pace2, preset: pace2}
+  - {id: adapt_m0, preset: pace2, kw: {adaptive: true, adaptive_margin: 0.0}}
+  - {id: adapt_m05, preset: pace2, kw: {adaptive: true, adaptive_margin: 0.05}}
+  - {id: adapt_m10, preset: pace2, kw: {adaptive: true, adaptive_margin: 0.10}}
+P: [8, 32]
+seeds: [101]
+eval: {load: 0.75, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}

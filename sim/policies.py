@@ -739,6 +739,9 @@ PRESETS: dict[str, dict] = {
         "slo_setpoint": 0.9,
     },
 }
+# T10 exploratory variant, NOT adopted (failed its pre-declared tuning rule; docs/decisions.md
+# 2026-12-19 T10). Margin frozen at 0.10 for the characterisation test only.
+PRESETS["pace_adaptive"] = {**PRESETS["pace2"], "adaptive": True, "adaptive_margin": 0.10}
 
 POLICIES = {
     "hash": HashPolicy,

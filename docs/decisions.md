@@ -139,3 +139,36 @@ Each row: ID, question, answer, date, who decided. Defaults in TASKS.md apply un
   are the single setup path; installs use the lockfiles exactly (`uv sync --frozen`, `npm ci`).
 - Finding: original PACE adds about 4 extra partials per window on uniform keys when the SLO
   cap sits close to the load (repair splits); PACE-2 does not. Recorded in docs/correctness.md.
+
+## 2026-12-19 — pace_adaptive: tuning rule and test protocol, fixed before any run (T10)
+- Hypothesis (backlog T10): PACE-2's split rule wastes partials on low-skew or low-P
+  workloads. `pace_adaptive` = PACE-2 plus, per window, a cheaper plan first:
+  (1) whole keys only (placed and moved, no extra pieces), (2) lazy pieces ⌈ℓ/C⌉ + repair.
+  A candidate is accepted only if its predicted maximum utilisation is ≤ (1 − m)·C and it
+  is neither short nor at risk; otherwise PACE-2's normal plan. Escalation, holder choice,
+  drain, pooled margin and the SLO feedback are unchanged. It differs from the rejected
+  round 5 (lazy with fallback, attainment 0.89) by the margin m and the whole-key stage.
+  PACE-2 stays the main method; this is an exploratory variant.
+- Tuning data only (`history/tune_t10_w4`, `history/tune_t10_w2`, `history/tune_t10_w3`):
+  W4 tuning seed 101 (s 0.8 / 1.2 / 1.4, P 8 / 32) and the first 12 h of the 24 h W2 and W3
+  recordings (P 8 / 32): 10 cells. Settings as round 5. Margins m ∈ {0, 0.05, 0.10}.
+- Selection rule: a margin is a candidate if (a) its number of cells with attainment ≥ 0.9
+  is at least PACE-2's and (b) its mean attainment over the 10 cells is at least PACE-2's
+  minus 0.01. Among candidates, the fewest mean extra partials per window (mean over cells)
+  wins; within 1 % of each other, the larger margin. If no margin is a candidate,
+  pace_adaptive is not adopted, m = 0.10 is frozen anyway, and the test below still runs to
+  characterise it.
+- Test (genuinely new data): W4 seeds 6, 7, 8 (never used), s ∈ {0.8, 1.0, 1.2, 1.4},
+  P ∈ {4, 8, 16, 32, 64}, as `fresh_w4_grid`; policies PACE-2 and pace_adaptive (Hash and
+  Shuffle as context). Paired per (cell, seed). Reported: cells meeting 0.9, mean extra
+  partials, paired differences, Wilcoxon signed-rank over the 20 cell means (seeds averaged
+  within a cell; windows are not replicates), and the head-to-head under the scoring rule.
+- Real traces: no untouched real data exists. The fresh W2/W3 traces are rerun with both
+  policies as **exploratory** (reused evaluation data), never called fresh.
+- Tuning result (`analysis/tables/t10_tuning.md`): cells meeting 0.9 / mean attainment /
+  mean extra partials: PACE-2 10 / 0.951 / 26.4; m 0: 6 / 0.905 / 28.3; m 0.05: 9 / 0.927 /
+  26.8; m 0.10: 8 / 0.941 / 25.8. No margin is a candidate, so **pace_adaptive is not
+  adopted**. As declared, m = 0.10 is frozen (`PRESETS["pace_adaptive"]`) and the new-seed
+  test runs only to characterise the variant. The cheaper plans save partials in some cells
+  (W4 s 0.8 / 1.4, P 32) but lose attainment where the forecast under-predicts (W4 s 1.4, P 8:
+  0.886 vs 0.942).

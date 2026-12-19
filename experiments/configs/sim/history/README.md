@@ -13,5 +13,6 @@ These configs chose parameters or diagnosed losses. They are never part of an ev
 | `tune_v4_w2`, `tune_v4_w4` | Round 3: + M (pooled margin) |
 | `tune_v5_w2`, `tune_v5_w4` | Round 4: setpoint β |
 | `tune_v6_w2`, `tune_v6_w4` | Round 5: lazy with fallback (rejected) |
+| `tune_t10_w4`, `tune_t10_w2`, `tune_t10_w3` | T10: pace_adaptive margin (no candidate; not adopted) |
 
 Re-run one with `make exp EXP=history/<name>`.

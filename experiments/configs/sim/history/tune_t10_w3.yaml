@@ -1,0 +1,15 @@
+name: tune_t10_w3
+notes: >
+  TUNING (not an evaluation) of pace_adaptive's margin (T10) on hours 0-12 of the 24 h W3
+  recording (tuning segment). Selection rule fixed beforehand in docs/decisions.md (T10).
+workloads:
+  - {kind: file, path: data/epochs/w3_24h_like_subject_e10s.parquet, epoch_s: 10, from_s: 0, to_s: 43200}
+policies:
+  - {id: pace2, preset: pace2}
+  - {id: adapt_m0, preset: pace2, kw: {adaptive: true, adaptive_margin: 0.0}}
+  - {id: adapt_m05, preset: pace2, kw: {adaptive: true, adaptive_margin: 0.05}}
+  - {id: adapt_m10, preset: pace2, kw: {adaptive: true, adaptive_margin: 0.10}}
+P: [8, 32]
+seeds: [1]
+eval: {load: 0.75, load_ref: p95, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}

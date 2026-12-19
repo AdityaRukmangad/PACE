@@ -1,0 +1,15 @@
+name: t10_adaptive_real
+notes: >
+  EXPLORATORY (reused evaluation data, not fresh): pace_adaptive (not adopted; margin frozen
+  at 0.10) vs PACE-2 on the fresh W2 and W3 traces already used in the historical fresh-data
+  evaluation. One seed. T10, docs/decisions.md.
+workloads:
+  - {kind: file, path: data/epochs/w2_fresh_wiki_e10s.parquet, epoch_s: 10}
+  - {kind: file, path: data/epochs/w2_fresh_wiki_title_e10s.parquet, epoch_s: 10}
+  - {kind: file, path: data/epochs/w2_fresh_wiki_e10s.parquet, epoch_s: 10, cost: keystats, cost_col: text_len_mean}
+  - {kind: file, path: data/epochs/w3_fresh_like_subject_e10s.parquet, epoch_s: 10}
+policies: [{id: pace2, preset: pace2}, {id: pace_adaptive, preset: pace_adaptive}]
+P: [8, 16, 32]
+seeds: [1]
+eval: {load: 0.75, load_ref: p95, slo_factor: 5, eval_from_s: 1800}
+pace_defaults: {cost_noise: 0.1}
