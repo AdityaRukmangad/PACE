@@ -22,6 +22,45 @@ public final class Stages {
   /** Side output of the partial stage: "subtask\twindowEnd\trecords" per subtask and window. */
   public static final OutputTag<String> COUNTS = new OutputTag<>("subtask-counts", Types.STRING);
 
+  /**
+   * Side output of the measured partial stage (T09), one line per timed record: "subtask\tid\tkey
+   * \twork\tserviceNs\tlatencyNs\tdoneNs\tbit". serviceNs times the record's synthetic work plus
+   * its state update; latencyNs runs from the record's scheduled ingestion to the end of that
+   * update (no window waiting); doneNs is the System.nanoTime at the end; bit is one bit of the
+   * synthetic work's result, emitted only so the JIT keeps the loop.
+   */
+  public static final OutputTag<String> SAMPLES = new OutputTag<>("timing-samples", Types.STRING);
+
+  /**
+   * Measurement settings for the partial stage. {@code unitIters}: iterations of a fixed integer
+   * loop per synthetic work unit (record cost = f0 work units; 0 = no synthetic work). A record is
+   * timed when {@code id % sampleEvery == 0} and {@code id >= warmupId} (records before warmupId
+   * are JVM/pipeline warm-up). {@code sampleEvery} 0 = no timing.
+   */
+  public record Measure(long unitIters, long warmupId, int sampleEvery)
+      implements java.io.Serializable {
+    public static final Measure OFF = new Measure(0, Long.MAX_VALUE, 0);
+
+    boolean sampled(long id) {
+      return sampleEvery > 0 && id >= warmupId && id % sampleEvery == 0;
+    }
+  }
+
+  /**
+   * Synthetic CPU work (labelled synthetic): {@code iters} xorshift64 steps seeded by the record id
+   * (≈ 1.6 ns per step on the test machine). The result is returned so the JIT cannot drop the
+   * loop; xorshift is used because C2 collapses a plain LCG loop to near-zero cost.
+   */
+  static long burn(long seed, long iters) {
+    long x = seed | 1;
+    for (long i = 0; i < iters; i++) {
+      x ^= x << 13;
+      x ^= x >>> 7;
+      x ^= x << 17;
+    }
+    return x;
+  }
+
   static long windowEnd(long t, long w) {
     return Math.floorDiv(t, w) * w + w;
   }
@@ -93,6 +132,9 @@ public final class Stages {
       r.eventTime = e.eventTime;
       r.value = e.f1;
       r.distinct = (long) e.f3;
+      r.id = e.id;
+      r.work = e.f0;
+      r.ingestNs = e.ingestNs;
       return r;
     }
   }
@@ -100,11 +142,18 @@ public final class Stages {
   /** Partial stage: per (key, window) accumulators in keyed state, flushed by event-time timers. */
   public static class PartialAgg extends KeyedProcessFunction<Integer, Routed, Partial> {
     private final long window;
+    private final Measure measure;
     private transient MapState<Long, HashMap<String, Acc>> byWindow;
     private transient MapState<Long, Long> records;
+    private transient long sink;
 
     public PartialAgg(long window) {
+      this(window, Measure.OFF);
+    }
+
+    public PartialAgg(long window, Measure measure) {
       this.window = window;
+      this.measure = measure;
     }
 
     @Override
@@ -122,6 +171,11 @@ public final class Stages {
 
     @Override
     public void processElement(Routed r, Context ctx, Collector<Partial> out) throws Exception {
+      boolean timed = measure.sampled(r.id);
+      long t0 = timed ? System.nanoTime() : 0;
+      if (measure.unitIters() > 0) {
+        sink ^= burn(r.id, Math.round(r.work * measure.unitIters()));
+      }
       long we = windowEnd(r.eventTime, window);
       HashMap<String, Acc> m = byWindow.get(we);
       if (m == null) {
@@ -132,6 +186,27 @@ public final class Stages {
       byWindow.put(we, m);
       Long n = records.get(we);
       records.put(we, n == null ? 1L : n + 1);
+      if (timed) {
+        long t1 = System.nanoTime();
+        int sub = getRuntimeContext().getTaskInfo().getIndexOfThisSubtask();
+        ctx.output(
+            SAMPLES,
+            sub
+                + "\t"
+                + r.id
+                + "\t"
+                + r.key
+                + "\t"
+                + r.work
+                + "\t"
+                + (t1 - t0)
+                + "\t"
+                + (r.ingestNs == 0 ? -1 : t1 - r.ingestNs)
+                + "\t"
+                + t1
+                + "\t"
+                + (sink & 1));
+      }
     }
 
     @Override

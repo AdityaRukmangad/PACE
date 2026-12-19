@@ -13,6 +13,12 @@ public class Event {
   public double f2;
   public double f3;
 
+  /**
+   * Measurement harness only (T09): the monotonic time (System.nanoTime) the record was scheduled
+   * for ingestion by the paced source. 0 elsewhere; not part of the trace.
+   */
+  public long ingestNs;
+
   public Event() {}
 
   public Event(long id, long eventTime, String key, double f0, double f1, double f2, double f3) {

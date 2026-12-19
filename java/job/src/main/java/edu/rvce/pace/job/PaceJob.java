@@ -43,7 +43,21 @@ public final class PaceJob {
       long oooMs,
       Map<Long, Map<String, int[]>> plan,
       Map<Long, Double> threshold,
-      Map<String, Double> cost) {
+      Map<String, Double> cost,
+      Stages.Measure measure) {
+    /** Unmeasured (every run but the T09 measurement harness). */
+    public Config(
+        String policy,
+        int p,
+        int sources,
+        long windowMs,
+        long oooMs,
+        Map<Long, Map<String, int[]>> plan,
+        Map<Long, Double> threshold,
+        Map<String, Double> cost) {
+      this(policy, p, sources, windowMs, oooMs, plan, threshold, cost, Stages.Measure.OFF);
+    }
+
     /** Without PACE-2 inputs (every policy but pace2). */
     public Config(
         String policy,
@@ -58,11 +72,15 @@ public final class PaceJob {
 
   public static DataStream<String> build(
       StreamExecutionEnvironment env, DataStream<String> lines, Config c) {
+    return buildEvents(env, lines.map(Event::parseTsv).setParallelism(1), c);
+  }
+
+  /** As {@link #build} from parsed events (the paced source of the measurement harness). */
+  public static DataStream<String> buildEvents(
+      StreamExecutionEnvironment env, DataStream<Event> parsed, Config c) {
     env.getConfig().registerTypeWithKryoSerializer(Acc.class, AccKryoSerializer.class);
     DataStream<Event> events =
-        lines
-            .map(Event::parseTsv)
-            .setParallelism(1)
+        parsed
             .assignTimestampsAndWatermarks(
                 WatermarkStrategy.<Event>forBoundedOutOfOrderness(Duration.ofMillis(c.oooMs()))
                     .withTimestampAssigner((e, ts) -> e.eventTime))
@@ -83,7 +101,7 @@ public final class PaceJob {
                     c.policy(), c.p(), c.windowMs(), c.plan(), c.threshold(), c.cost()))
             .setParallelism(c.sources())
             .keyBy(r -> r.token, Types.INT)
-            .process(new Stages.PartialAgg(c.windowMs()))
+            .process(new Stages.PartialAgg(c.windowMs(), c.measure()))
             .setParallelism(c.p());
     DataStream<String> results =
         partials
@@ -93,6 +111,9 @@ public final class PaceJob {
             .map(s -> "R\t" + s)
             .setParallelism(c.p());
     DataStream<String> counts = partials.getSideOutput(Stages.COUNTS).map(s -> "C\t" + s);
+    if (c.measure().sampleEvery() > 0) {
+      return results.union(counts, partials.getSideOutput(Stages.SAMPLES).map(s -> "S\t" + s));
+    }
     return results.union(counts);
   }
 
