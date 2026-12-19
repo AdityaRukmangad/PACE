@@ -6,7 +6,7 @@ Interactive dashboard of the PACE simulator results, for presenting the project.
 
 ```
 cd web
-npm install
+npm ci        # exact versions from package-lock.json
 npm run dev
 ```
 

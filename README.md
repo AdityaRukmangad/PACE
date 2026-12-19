@@ -3,15 +3,21 @@
 Testbed and study for PACE (predictive, cost-aware, SLO-driven key splitting) on Apache Flink.
 Current status: `PROGRESS.md`. Documentation index: `docs/README.md`. `PROJECT_SPEC.md` and `TASKS.md` are the original proposal-era spec and build plan; deviations are logged in `docs/decisions.md`.
 
-## Requirements
-JDK 17+ (build targets 17), Maven 3.8+, [uv](https://docs.astral.sh/uv/) (Python 3.11). Node.js 20+ for the dashboard only. No Docker or Kafka.
+## Setup and demo (one path)
+Needs JDK 17+, Maven 3.8+, [uv](https://docs.astral.sh/uv/) and `make`; Node.js 20+ only for the
+dashboard. No Docker, Kafka, cloud account or credentials.
+- **Linux / macOS:** use a terminal.
+- **Windows:** use WSL (Ubuntu) and install the tools there; or Git Bash with JDK, Maven and uv
+  on `PATH` and `make` from Git for Windows' SDK or `winget install GnuWin32.Make`.
 
-## Quick start
 ```bash
-make build   # Java package + Python env
-make test    # all tests
-make w4      # synthetic Zipf trace into data/traces/
+make build   # Java package + Python env from uv.lock (exact versions)
+make demo    # ~10 s: synthetic trace, Hash / PKG / CheckCo* / PACE, recomputed from scratch
+make check   # ~2 min: all tests + demo + Flink MiniCluster routing check at P = 4
 ```
+`make demo` prints load imbalance, extra partials and SLO attainment per policy; outputs go to
+`experiments/results/demo/` and never touch stored results. What the tests prove (and what they
+do not) is in `docs/correctness.md`. Dashboard: `cd web && npm ci && npm run dev`.
 
 ## Phase 0 pipeline (Gate G0)
 ```bash
@@ -23,9 +29,9 @@ uv run python -m sim.g0 data/epochs/*.parquet                                   
 
 ## Study pipeline (1-day re-scope, docs/decisions.md R1–R4)
 No Docker or Kafka needed: Flink runs embedded (MiniCluster), latency comes from the simulator.
-Works on Windows with JDK 17+, Maven and uv (use Git Bash or WSL for `make`; or run the commands).
 ```bash
-make smoke                      # simulator end to end (synthetic, seconds)
+make w4                         # default synthetic Zipf trace into data/traces/ (deterministic)
+make smoke                      # simulator end to end (synthetic, seconds; resumes cached rows)
 make exp EXP=e2e3_regime        # one experiment; configs in experiments/configs/sim/
 make exp-all                    # E2/E3, E4, E5, E6, E7, E10 (hours on 4 cores)
 make fidelity                   # E0-lite: simulator vs Flink per-subtask counts

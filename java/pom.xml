@@ -14,8 +14,6 @@
     <module>aggregates</module>
     <module>policies</module>
     <module>job</module>
-    <module>controller</module>
-    <module>producer</module>
   </modules>
 
   <properties>

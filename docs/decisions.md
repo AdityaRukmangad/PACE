@@ -131,3 +131,11 @@ Each row: ID, question, answer, date, who decided. Defaults in TASKS.md apply un
   with provenance into experiments/registry/ (aggregates only, committed). Failed or
   interrupted runs are kept as such, never as zeros. The runner no longer stops on one
   failing run; it records it and exits 1.
+
+## 2026-12-19 — Verification and workflow (T06)
+- Removed the empty Maven modules `controller` and `producer` (only `.gitkeep`; the producer
+  would have pulled in kafka-clients). No Kafka integration is claimed.
+- `make demo` (recomputes, ~10 s) and `make check` (tests + demo + Flink check at P = 4)
+  are the single setup path; installs use the lockfiles exactly (`uv sync --frozen`, `npm ci`).
+- Finding: original PACE adds about 4 extra partials per window on uniform keys when the SLO
+  cap sits close to the load (repair splits); PACE-2 does not. Recorded in docs/correctness.md.

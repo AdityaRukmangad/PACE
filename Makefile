@@ -7,7 +7,7 @@ POLICY ?= B1
 WL ?= W4
 EXP ?= e1
 
-.PHONY: help build build-java build-py test test-java test-py lint fmt smoke exp exp-all fidelity figs paper ci clean w4 manifests registry
+.PHONY: help build build-java build-py test test-java test-py lint fmt smoke exp exp-all fidelity figs paper ci clean w4 manifests registry demo check
 
 help:  ## List targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -16,7 +16,7 @@ build: build-java build-py  ## mvn package + Python env sync
 build-java:
 	cd java && $(MVN) -q -B -T1C package -DskipTests
 build-py:
-	$(UV) sync -q
+	$(UV) sync --frozen -q
 
 test: test-java test-py  ## Java unit + MiniCluster tests, then Python tests
 test-java:
@@ -43,7 +43,14 @@ manifests:  ## Data manifests for every epoch file (experiments/manifests/, docs
 registry:  ## One row per run with provenance (experiments/registry/; docs/glossary.md)
 	$(UV) run python -m experiments.registry
 
-smoke:  ## Quick end-to-end simulator run (synthetic, ~10 s)
+demo:  ## One-command demo: synthetic trace, 4 policies, recomputed from scratch (~10 s; no Docker, Kafka or credentials)
+	rm -rf experiments/results/demo
+	$(UV) run python -m experiments.sim.run experiments/configs/sim/smoke.yaml --out experiments/results/demo
+
+check: test demo  ## Tests + demo + Flink routing check at P = 4 (~5 min); stored results untouched
+	$(UV) run python -m experiments.fidelity.run --P 4 --out experiments/results/demo/e0_fidelity
+
+smoke:  ## Quick end-to-end simulator run (synthetic, ~10 s); resumes from earlier rows, use `make demo` to recompute
 	$(UV) run python -m experiments.sim.run experiments/configs/sim/smoke.yaml
 exp:  ## Simulation experiment: make exp EXP=e2e3_regime (configs in experiments/configs/sim/)
 	$(UV) run python -m experiments.sim.run experiments/configs/sim/$(EXP).yaml

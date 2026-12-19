@@ -26,6 +26,36 @@ class AccTest {
   }
 
   @Test
+  void integerSumIsExactInAnyMergeOrder() {
+    // Integer values in a double are exact while partial sums stay below 2^53, so the
+    // two-stage sum equals the single-stage sum whatever the split and merge order.
+    Random r = new Random(11);
+    Acc whole = new Acc();
+    Acc[] parts = new Acc[7];
+    for (int i = 0; i < parts.length; i++) {
+      parts[i] = new Acc();
+    }
+    long exact = 0;
+    for (int i = 0; i < 200_000; i++) {
+      long v = r.nextInt(1_000_000_000);
+      exact += v;
+      whole.add(v, i);
+      parts[r.nextInt(parts.length)].add(v, i);
+    }
+    Acc fwd = new Acc();
+    Acc back = new Acc();
+    for (int i = 0; i < parts.length; i++) {
+      fwd.merge(parts[i]);
+      back.merge(parts[parts.length - 1 - i]);
+    }
+    assertEquals((double) exact, whole.sum(), 0.0);
+    assertEquals(whole.sum(), fwd.sum(), 0.0);
+    assertEquals(whole.sum(), back.sum(), 0.0);
+    assertEquals(whole.count(), back.count());
+    assertEquals(whole.distinct(), back.distinct(), 0.0); // same sketch, not exact distinct
+  }
+
+  @Test
   void bytesRoundTrip() {
     Acc a = new Acc();
     for (int i = 0; i < 1000; i++) {

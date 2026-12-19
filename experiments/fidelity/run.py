@@ -106,12 +106,12 @@ def flink(cp, tsv, policy, p, sources, epoch_ms, plan_rows, work):
     return c, wall
 
 
-def run(ps=(4, 8, 16), policies=("hash", "pace", "checkco", "pkg", "shuffle"), sources=8):
+def run(ps=(4, 8, 16), policies=("hash", "pace", "checkco", "pkg", "shuffle"), sources=8, out=OUT):
     epoch_s = 10
     epoch_ms = epoch_s * 1000
     cfg = ZipfConfig(s=1.1, n_keys=20_000, rate=2000, duration_s=600, drift_period_s=300,
                      drift_mode="shuffle", seed=1)  # fmt: skip
-    OUT.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
     work = Path("data/fidelity")
     tsv, ec = prepare(cfg, work, epoch_ms)
     cp = classpath()
@@ -140,21 +140,22 @@ def run(ps=(4, 8, 16), policies=("hash", "pace", "checkco", "pkg", "shuffle"), s
                                            "lambda_flink": lam_f}))  # fmt: skip
             print(rows[-1], flush=True)
     s = pd.DataFrame(rows)
-    s.to_csv(OUT / "summary.csv", index=False)
-    pd.concat(per_epoch).to_parquet(OUT / "per_epoch.parquet")
+    s.to_csv(out / "summary.csv", index=False)
+    pd.concat(per_epoch).to_parquet(out / "per_epoch.parquet")
     meta = _meta({"zipf": cfg.__dict__, "P": list(ps), "policies": list(policies),
                   "sources": sources, "epoch_s": epoch_s})  # fmt: skip
     meta["java"] = subprocess.run(["java", "-version"], capture_output=True, text=True).stderr
     meta["flink"] = "1.20.6 (embedded MiniCluster)"
-    (OUT / "meta.json").write_text(json.dumps(meta, indent=1, default=str), encoding="utf-8")
+    (out / "meta.json").write_text(json.dumps(meta, indent=1, default=str), encoding="utf-8")
     return s
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--P", type=int, nargs="+", default=[4, 8, 16])
+    ap.add_argument("--out", type=Path, default=OUT, help="keeps the stored E0 results intact")
     a = ap.parse_args(argv)
-    print(run(tuple(a.P)).to_string())
+    print(run(tuple(a.P), out=a.out).to_string())
 
 
 if __name__ == "__main__":
