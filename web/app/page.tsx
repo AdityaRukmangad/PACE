@@ -1,0 +1,261 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { useData, useReplay, type Data } from "@/lib/data";
+import { byRegime, headline, tally, winners } from "@/lib/score";
+import { byOrder, f2 } from "@/lib/px";
+import { Card } from "@/components/chart";
+import { Frontier, WinsBars } from "@/components/overview";
+import { TallyTable, WinnerGrid } from "@/components/fresh";
+import { AblationDots, AblationTable } from "@/components/ablation";
+import { ExpHeat, ForecastTable, SkewChart } from "@/components/experiments";
+import { Replay } from "@/components/replay";
+import * as d3 from "d3";
+
+const TABS = [
+  ["overview", "Overview"], ["replay", "Live replay"], ["fresh", "Fresh evaluation"],
+  ["ablation", "PACE-2 ablation"], ["experiments", "Earlier experiments"], ["gates", "Gates and method"],
+] as const;
+type Tab = (typeof TABS)[number][0];
+
+export default function Page() {
+  const { data, error } = useData();
+  const [tab, setTab] = useState<Tab>("overview");
+
+  useEffect(() => {
+    const h = location.hash.slice(1);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the hash is only readable after hydration
+    if (TABS.some(([t]) => t === h)) setTab(h as Tab);
+  }, []);
+  const go = (t: Tab) => { setTab(t); history.replaceState(null, "", "#" + t); };
+
+  // arrow keys move between tabs (presenting)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
+      if ((e.target as HTMLElement).closest("select, input, textarea")) return;
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      const i = TABS.findIndex(([t]) => t === tab) + (e.key === "ArrowRight" ? 1 : -1);
+      go(TABS[(i + TABS.length) % TABS.length][0]);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const h = useMemo(() => (data ? headline(data.fresh) : null), [data]);
+
+  return (
+    <main className="page">
+      <header className="head">
+        <span className="kicker">PACE · SLO-driven key splitting for skewed stream aggregation</span>
+        <h1>How the partitioners compare</h1>
+        <p className="lede">
+          On data never used for design or tuning, the frozen PACE-2 wins <b>{h?.p2.wins ?? "—"}</b> of{" "}
+          <b>{h?.cells ?? "—"}</b> workload-and-parallelism cells under the pre-registered rule: the most of any policy,
+          but not a majority. <b>{h?.runner.policy_label ?? "—"}</b> is next with <b>{h?.runner.wins ?? "—"}</b>.
+          All latency here is simulated.
+        </p>
+      </header>
+
+      <nav className="tabs" role="tablist" aria-label="Sections">
+        {TABS.map(([t, name]) => (
+          <button key={t} role="tab" aria-selected={tab === t} className="tab" onClick={() => go(t)}>{name}</button>
+        ))}
+      </nav>
+
+      {error && <p className="note bad">The results did not load: {error}</p>}
+      {!data && !error && <div className="loading">Loading results…</div>}
+      {data && (
+        <div key={tab} className="fade">
+          {tab === "overview" && <Overview data={data} />}
+          {tab === "replay" && <ReplayTab data={data} />}
+          {tab === "fresh" && <Fresh data={data} />}
+          {tab === "ablation" && <Ablation data={data} />}
+          {tab === "experiments" && <Experiments data={data} />}
+          {tab === "gates" && <Gates data={data} />}
+        </div>
+      )}
+      <footer className="foot">
+        Trace-driven simulator (Lindley FIFO model). Starred baselines are provisional reimplementations from published
+        summaries. W4 is synthetic. ← → switch sections.
+      </footer>
+    </main>
+  );
+}
+
+function Overview({ data }: { data: Data }) {
+  const t = useMemo(() => tally(data.fresh), [data]);
+  const h = headline(data.fresh);
+  const reg = byRegime(data.fresh);
+  const rows = t.map((r) => ({
+    policy: r.policy, label: r.policy_label, att: r.att_mean, lo: r.att_min, fan: r.fan_mean,
+    extra: [["Wins", String(r.wins)]] as [string, string][],
+  }));
+  return (
+    <>
+      <div className="kpis">
+        <Kpi label="PACE-2 cell wins" value={<>{h.p2.wins}<small> / {h.cells}</small></>} note="fewest extra partials among policies with attainment ≥ 0.9" accent />
+        <Kpi label="Cells where PACE-2 meets the target" value={h.p2.met} note="SLO attainment ≥ 0.9 (fraction of 10 s epochs with p99 ≤ T)" />
+        <Kpi label="PACE-2 mean attainment" value={f2(h.p2.att_mean)} note={`worst cell ${f2(h.p2.att_min)}`} />
+        <Kpi label="Runner-up" value={h.runner.policy_label} note={`${h.runner.wins} wins; mostly at P ≤ 8 and low skew`} />
+      </div>
+      <div className="grid">
+        <Card title="Cell wins by policy" sub="Pre-registered rule, fresh data (W1, W2, W3 real; W4 synthetic). Local-global (B2) is an upper bound and excluded.">
+          <WinsBars rows={t} />
+        </Card>
+        <Card title="Attainment against cost, all fresh cells" sub="Each policy at its mean extra partials per window (log scale) and mean attainment; the line runs down to its worst cell. Up and to the left is better.">
+          <Frontier rows={rows} height={290} />
+        </Card>
+        <Card title="What the results say" wide>
+          <ul className="list">
+            <li><b>Where PACE-2 wins:</b> W4 at P ≥ 16 ({reg["W4 big"]?.pace2} of {reg["W4 big"]?.cells} cells) and the Wikimedia day ({reg["W2"]?.pace2} of {reg["W2"]?.cells}).</li>
+            <li><b>Where it loses:</b> CheckCo* takes W4 at P ≤ 8 ({reg["W4 small"]?.checkco} of {reg["W4 small"]?.cells}) and the low-skew Bluesky control, usually without splitting at all; PACE-lazy takes the taxi cells.</li>
+            <li><b>Honesty notes:</b> latency is simulated (routing is validated against Flink, timing is not); CheckCo* and D-/W-Choices* are reimplemented from summaries; PACE-2 is a revision made after earlier losses, tuned on separate data and frozen before these runs.</li>
+          </ul>
+        </Card>
+      </div>
+    </>
+  );
+}
+
+function Kpi({ label, value, note, accent }: { label: string; value: React.ReactNode; note: string; accent?: boolean }) {
+  return (
+    <div className={"card kpi" + (accent ? " accent" : "")}>
+      <div className="kpi-label">{label}</div>
+      <div className="kpi-value">{value}</div>
+      <div className="kpi-note">{note}</div>
+    </div>
+  );
+}
+
+function ReplayTab({ data }: { data: Data }) {
+  const rows = useReplay();
+  const ws = useMemo(() => winners(data.fresh), [data]);
+  return (
+    <Card title="Watch the partitioners route the same stream"
+      sub="Each bar is one worker's utilisation in a 10 s epoch (1.0 = saturated; red past it). The dark cap marks the queue still waiting. Runs are re-simulated with exactly the fresh-evaluation configuration and match the stored results epoch for epoch. Latency is simulated.">
+      {rows ? <Replay rows={rows} scenarios={data.scenarios} winners={ws} /> : <div className="loading">Loading replay (3.5 MB)…</div>}
+    </Card>
+  );
+}
+
+function Fresh({ data }: { data: Data }) {
+  const [ds, setDs] = useState<string>("");
+  const sets = [...new Set(data.fresh.map((r) => r.dataset))];
+  const rows = data.fresh.filter((r) => !ds || r.dataset === ds);
+  const pts = d3.groups(rows, (r) => r.policy).map(([policy, g]) => ({
+    policy, label: g[0].policy_label, att: d3.mean(g, (r) => r.attainment)!, lo: d3.min(g, (r) => r.attainment)!,
+    fan: d3.mean(g, (r) => r.extra_partials)!, extra: [["Cells", String(g.length)]] as [string, string][],
+  })).sort((a, b) => byOrder(a.policy, b.policy));
+  const ws = winners(data.fresh).filter((w) => !ds || w.dataset === ds);
+  return (
+    <>
+      <div className="controls">
+        <label className="field">Dataset
+          <select value={ds} onChange={(e) => setDs(e.target.value)}>
+            <option value="">All datasets</option>
+            {sets.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="grid">
+        <Card wide title="Attainment against extra partials" sub="Mean over the selected cells; the vertical line runs down to the policy's worst cell. Dotted: the 0.9 target.">
+          <Frontier rows={pts} height={340} labelAll />
+        </Card>
+        <Card wide title="Winner of every cell" sub="Fewest extra partials among policies with attainment ≥ 0.9; if none reaches it, highest attainment. Below each winner: PACE-2's attainment and extra partials in that cell.">
+          <WinnerGrid rows={ws} />
+        </Card>
+        <Card wide title="Tally" sub="Pareto: cells where no other policy is at least as good on both attainment and partials and better on one.">
+          <TallyTable rows={tally(data.fresh, ds || null)} />
+        </Card>
+      </div>
+    </>
+  );
+}
+
+function Ablation({ data }: { data: Data }) {
+  return (
+    <div className="grid">
+      <Card wide title="What each PACE-2 change contributes" sub="One component removed at a time on the fresh data; analysis only, nothing adopted from it. Dot: mean over cells; line: down to the worst cell; square: extra partials.">
+        <AblationDots rows={data.ablation} />
+      </Card>
+      <Card wide title="Ablation table" sub="Δ is the paired mean change against frozen PACE-2 over (cell, seed) runs; p from a Wilcoxon signed-rank test, uncorrected. Coloured: p < 0.05.">
+        <AblationTable rows={data.ablation} />
+      </Card>
+    </div>
+  );
+}
+
+function Experiments({ data }: { data: Data }) {
+  const exps = [...new Set(data.experiments.map((r) => r.experiment))];
+  const [ex, setEx] = useState(exps[0]);
+  const [metric, setMetric] = useState<"attainment" | "extra_partials">("attainment");
+  return (
+    <>
+      <div className="controls">
+        <label className="field grow">Experiment
+          <select value={ex} onChange={(e) => setEx(e.target.value)}>
+            {exps.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </label>
+        <div className="field">Metric
+          <div className="seg">
+            <button type="button" className={metric === "attainment" ? "on" : ""} onClick={() => setMetric("attainment")}>SLO attainment</button>
+            <button type="button" className={metric === "extra_partials" ? "on" : ""} onClick={() => setMetric("extra_partials")}>Extra partials</button>
+          </div>
+        </div>
+      </div>
+      <div className="grid">
+        <Card wide title="Every policy in every setting" sub="Mean over seeds. Darker is better: higher attainment, or fewer extra partials. Point at a cell for every number.">
+          <ExpHeat rows={data.experiments.filter((r) => r.experiment === ex)} metric={metric} />
+        </Card>
+        <Card title="How skewed the real traces are" sub="Imbalance under hash routing (max ÷ mean worker load, median epoch). Dashed: the balls-into-bins floor of a uniform stream.">
+          <SkewChart rows={data.skew} />
+        </Card>
+        <Card title="Does the seasonal forecaster beat EWMA?" sub="Gate G2 asked for forecast error ≤ 0.8 × EWMA's on W1. It fails at both resolutions; the forecast claim is withdrawn.">
+          <ForecastTable rows={data.forecast} />
+        </Card>
+      </div>
+    </>
+  );
+}
+
+function Gates({ data }: { data: Data }) {
+  const g0 = data.skew.find((r) => r.trace === "w2_wiki_e10s" && r.P === 16);
+  const fc = (res: string) => data.forecast.find((r) => r.resolution === res)?.ratio;
+  return (
+    <div className="grid">
+      <Card wide title="Pre-registered gates" sub="Fixed before the study. A failed gate is reported, not dropped.">
+        <div className="table-wrap">
+          <table className="table gates">
+            <thead><tr><th>Gate</th><th>Condition</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td>G0</td><td>A real workload has hash imbalance λ ≥ 2 at P = 16</td><td><span className="status ok">Passes</span>: W2 wiki λ = {g0 ? f2(g0.lambda_median) : "—"} (floor {g0 ? f2(g0.lambda_floor_median) : "—"})</td></tr>
+              <tr><td>G1</td><td>Measured per-key cost CV ≥ 0.3 on a real workload</td><td><span className="status warn">Not measured</span>: only proxies (W1 fare, W2 comment length); E5 uses synthetic cost</td></tr>
+              <tr><td>G2</td><td>Forecast MAE ≤ 0.8 × EWMA MAE on W1</td><td><span className="status bad">Fails</span>: ratio {f2(fc("60 s") ?? NaN)} at 60 s, {f2(fc("15 min") ?? NaN)} at 15 min</td></tr>
+              <tr><td>G3</td><td>PACE meets the SLO with ≤ 0.8 × the fan-out of D-Choices / CheckCo</td><td><span className="status ok">Passes</span> against D-Choices* and PKG; <span className="status bad">fails</span> against CheckCo* (original PACE, W4 grid)</td></tr>
+              <tr><td>G4</td><td>No baseline beats PACE everywhere</td><td><span className="status ok">Holds on fresh data</span>: no policy beats PACE-2 on both attainment and partials; Shuffle (B3) attains more at far higher cost</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </Card>
+      <Card title="How the numbers are made">
+        <dl className="defs">
+          <dt>SLO attainment</dt><dd>Fraction of scored 10 s epochs whose simulated p99 latency is within T = 5 × the uncontended p99. Warm-up epochs are not scored.</dd>
+          <dt>Extra partials</dt><dd>Partial results per window beyond one per key: the merge and state cost of splitting.</dd>
+          <dt>Capacity</dt><dd>Workers sized so the reference epoch runs at load 0.75: the mean epoch on W4, the 95th-percentile epoch on the diurnal real traces.</dd>
+          <dt>Fresh data</dt><dd>W4 seeds 4–5, a different Wikimedia day, a new Bluesky replay and unused taxi days, none seen by design or tuning.</dd>
+          <dt>Starred baselines</dt><dd>CheckCo*, D-Choices*, W-Choices* are provisional reimplementations from published summaries.</dd>
+        </dl>
+      </Card>
+      <Card title="What PACE-2 changes">
+        <dl className="defs">
+          <dt>C · holder choice</dt><dd>A split key&apos;s record goes to whichever of its holders is least loaded in the source&apos;s view.</dd>
+          <dt>D · drain-aware plan</dt><dd>Backlog per epoch is added to a worker&apos;s load before keys are placed.</dd>
+          <dt>E · in-window escalation</dt><dd>A key the forecast missed is spread within the epoch once its local count passes the per-worker forecast.</dd>
+          <dt>P · least-loaded placement</dt><dd>Unsplit tracked keys go to the least-loaded worker, largest first.</dd>
+          <dt>M · pooled margin</dt><dd>Per-key uncertainty margins are scaled by √Σm² / Σm instead of added.</dd>
+        </dl>
+      </Card>
+    </div>
+  );
+}

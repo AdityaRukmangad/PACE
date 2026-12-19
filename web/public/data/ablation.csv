@@ -1,0 +1,25 @@
+dataset,policy,variant,att_mean,att_min,met,cells,fan_mean,d_att,p_att,d_fan,p_fan
+W2 wiki,pace2,PACE-2 (frozen),0.975,0.97,3,3,33.2,,,,
+W2 wiki,pace2_noc,− C holder choice,0.954,0.95,3,3,34.7,-0.021,0.0039,1.5,0.0039
+W2 wiki,pace2_nod,− D drain-aware plan,0.971,0.96,3,3,32.3,-0.005,0.027,-0.87,0.0039
+W2 wiki,pace2_noe,− E escalation,0.927,0.9,3,3,29.9,-0.048,0.0039,-3.3,0.055
+W2 wiki,pace2_nop,− P LPT placement,0.975,0.97,3,3,33.2,-0.001,0.3,-0.00037,0.91
+W2 wiki,pace2_nom,− M pooled margin,0.979,0.97,3,3,38.9,0.004,0.0039,5.7,0.0039
+W2 wiki,pace2_b08,setpoint β = 0.8,0.975,0.97,3,3,33.3,0.0,0.88,0.08,0.13
+W2 wiki,pace,PACE (original),0.881,0.84,1,3,43.8,-0.095,0.0039,11.0,0.0039
+W3 likes,pace2,PACE-2 (frozen),0.914,0.89,2,3,0.0,,,,
+W3 likes,pace2_noc,− C holder choice,0.917,0.9,2,3,0.0,0.003,0.5,0.00018,1.0
+W3 likes,pace2_nod,− D drain-aware plan,0.914,0.9,2,3,0.0,-0.0,1.0,0.00018,1.0
+W3 likes,pace2_noe,− E escalation,0.92,0.9,2,3,0.0,0.006,0.25,0.0,1.0
+W3 likes,pace2_nop,− P LPT placement,0.926,0.91,3,3,0.0,0.012,0.25,0.0,1.0
+W3 likes,pace2_nom,− M pooled margin,0.919,0.91,3,3,0.1,0.005,0.5,0.021,0.25
+W3 likes,pace2_b08,setpoint β = 0.8,0.919,0.89,2,3,0.0,0.006,1.0,0.0,1.0
+W3 likes,pace,PACE (original),0.926,0.92,3,3,0.1,0.012,0.5,0.026,0.25
+W4 synthetic,pace2,PACE-2 (frozen),0.946,0.91,20,20,42.5,,,,
+W4 synthetic,pace2_noc,− C holder choice,0.918,0.85,17,20,50.3,-0.027,3.6e-06,7.8,1.3e-05
+W4 synthetic,pace2_nod,− D drain-aware plan,0.945,0.9,19,20,42.4,-0.001,0.97,-0.032,0.41
+W4 synthetic,pace2_noe,− E escalation,0.914,0.86,16,20,50.3,-0.032,2.8e-06,7.9,1.2e-06
+W4 synthetic,pace2_nop,− P LPT placement,0.898,0.84,9,20,46.5,-0.048,4.5e-07,4.1,0.00044
+W4 synthetic,pace2_nom,− M pooled margin,0.953,0.92,20,20,52.8,0.007,0.0096,10.0,7.7e-08
+W4 synthetic,pace2_b08,setpoint β = 0.8,0.962,0.94,20,20,83.0,0.016,5.8e-06,41.0,7.7e-08
+W4 synthetic,pace,PACE (original),0.897,0.64,15,20,104.3,-0.049,0.00015,62.0,1.8e-12

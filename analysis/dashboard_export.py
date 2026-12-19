@@ -15,6 +15,7 @@ Run: uv run python -m analysis.dashboard_export [--no-replay]
 from __future__ import annotations
 
 import argparse
+import shutil
 import json
 import multiprocessing as mp
 from pathlib import Path
@@ -30,6 +31,7 @@ from experiments.sim.run import _load_workload, _policies
 from sim.evaluate import EvalConfig, evaluate
 
 OUT = Path("data/dashboard")
+WEB = Path("web/public/data")  # copy served by the Next.js dashboard (aggregates only)
 REPLAY_POLICIES = ["hash", "pkg", "dchoices", "wchoices", "checkco", "shuffle", "pace", "pace2"]
 REPLAY = [  # (id, title, config, workload override, P, seed, window epochs)
     ("w4_s14_p16", "W4 synthetic, Zipf s = 1.4, P = 16 (hot set reshuffled every 30 min)",
@@ -236,7 +238,9 @@ def main(argv=None):
         (OUT / "replay.json").write_text(json.dumps(doc, separators=(",", ":")))
         sc = pd.DataFrame(meta).drop(columns=["policies"])
         sc.to_csv(OUT / "replay_scenarios.csv", index=False)
-    for f in sorted(OUT.iterdir()):
+    WEB.mkdir(parents=True, exist_ok=True)
+    for f in sorted(OUT.glob("*.*")):
+        shutil.copy(f, WEB / f.name)
         print(f.name, f.stat().st_size)
 
 

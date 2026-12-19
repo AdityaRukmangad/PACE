@@ -1,0 +1,3 @@
+resolution,mae_forecaster,mae_ewma,ratio,threshold,gate
+60 s,0.618,0.619,1.0,0.8,FAIL
+15 min,0.21,0.246,0.86,0.8,FAIL

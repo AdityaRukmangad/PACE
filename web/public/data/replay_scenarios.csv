@@ -1,0 +1,4 @@
+id,title,P,seed,config,epoch_s,t_slo,from_epoch,to_epoch,synthetic
+w4_s14_p16,"W4 synthetic, Zipf s = 1.4, P = 16 (hot set reshuffled every 30 min)",16,4,fresh_w4_grid,10,0.08008380488373977,180,540,True
+w4_s10_p8,"W4 synthetic, Zipf s = 1.0, P = 8 (hot set reshuffled every 30 min)",8,4,fresh_w4_grid,10,0.040041902441869885,180,540,True
+w2_wiki_p16,"W2 Wikimedia edits keyed by wiki, P = 16 (fresh day, peak 2 h)",16,1,fresh_w2,10,2.9681378874710687,2455,3175,False

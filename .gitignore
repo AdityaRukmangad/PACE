@@ -1,5 +1,7 @@
 # Data and results never go into git (CLAUDE.md rule 8)
 data/
+# exception: the dashboard's aggregate files (no traces, no raw results)
+!web/public/data/
 experiments/results/
 *.parquet
 *.jsonl.gz
