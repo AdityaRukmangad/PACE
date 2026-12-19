@@ -5,7 +5,7 @@ import { XAxis, YAxis } from "./axis";
 import { byOrder, f2, f3, fp, series } from "@/lib/px";
 import type { ExpRow, ForecastRow, SkewRow } from "@/lib/data";
 
-const HEAT = "#2f6fdb";
+const HEAT = "#338ced";
 
 export function ExpHeat({ rows, metric }: { rows: ExpRow[]; metric: "attainment" | "extra_partials" }) {
   const [ref, width] = useWidth<HTMLDivElement>();

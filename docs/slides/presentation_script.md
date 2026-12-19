@@ -25,14 +25,14 @@
 
 ## Demo (`cd web && npm run dev`, open localhost:3000; ←/→ switch tabs)
 
-1. **Overview (30 s):** the KPI row shows 16/35 wins and 34/35 cells meeting the target. In the attainment-vs-cost chart, up and to the left is better, and PACE-2 sits there.
-2. **Live replay (1.5 min):** pick "Zipf s = 1.4, P = 16". Press Space to play.
+1. **Overview (45 s):** read the "In plain words" box. The latest benchmark row: PACE-2 wins 13 of 35 cells (+2 shared), meets the target in 29. Hover any dotted term (e.g. "extra partials") to show the built-in explanations.
+2. **Latest results (45 s):** pick "W2/W3 recorded" in the group menu: PACE-2 leads. Scroll to the drift table (2 windows vs 5–19) and the Flink table (highest throughput, lowest p99).
+3. **Live replay (1.5 min):** pick "Zipf s = 1.4, P = 16" and press Space.
    - Hash: one bar towers above the rest and p99 crosses the target.
    - PACE-2: bars stay level under the cap with few extra partials.
-   - Switch to "Zipf s = 1.0, P = 8": CheckCo* wins every W4 P ≤ 8 cell on fresh data; show it reaching the target with fewer splits (an honest loss).
-3. **Fresh (45 s):** each cell of the winner grid shows who won and PACE-2's numbers. Point at the W4 P≤8 cells, which CheckCo wins.
-4. **Ablation (30 s):** removing P or E costs the most attainment.
-5. **Gates (30 s):** the gate statuses with their evidence; G2 failed, so the forecast claim was dropped.
+   - Switch to "Zipf s = 1.0, P = 8": CheckCo* reaches the target with fewer splits there (an honest loss).
+4. **Earlier results (30 s, historical):** the winner grid; point at the W4 P ≤ 8 cells, which CheckCo* wins.
+5. **Ablation and checks (30 s, historical):** removing P or E costs the most attainment; gate G2 failed, so the forecast claim was dropped.
 
 ## Likely questions (one line each)
 

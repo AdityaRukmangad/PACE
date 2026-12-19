@@ -8,9 +8,9 @@ export const ORDER = [
 ];
 
 /** Non-policy series (datasets, traces): the paper's categorical slots (analysis/style.py). */
-const SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
-export const MUTED = "#9c9c9c";
-export const CRITICAL = "#d0342c";
+const SERIES = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
+export const MUTED = "#8a8a8a";
+export const CRITICAL = "#dc3c3d";
 
 /** Same label and colour as the paper figures (generated from analysis/style.py). */
 export function color(p: string): string {

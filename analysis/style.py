@@ -33,6 +33,19 @@ POLICY_STYLE = {  # policy id -> (label, colour, marker)
     "wchoices": ("W-Choices*", SLOTS[7], "<"),
     "salting": ("Static salting (B4)", GREY, ">"),
 }
+# Dashboard (dark theme): the same hues stepped for a dark surface (dataviz reference dark column),
+# with the PACE family made lighter so it stays visible. Paper figures keep the light colours above.
+DARK_SLOTS = [
+    "#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263",
+]  # fmt: skip
+DARK_COLOR = {
+    "pace": "#8ab8f2", "pace_lazy": DARK_SLOTS[6], "pace_ab": "#8ab8f2", "pace_abc": DARK_SLOTS[6],
+    "pace_c": "#5aa2f2", "pace2": DARK_SLOTS[0], "checkco": DARK_SLOTS[1], "pkg": DARK_SLOTS[2],
+    "dchoices": DARK_SLOTS[3], "shuffle": DARK_SLOTS[4], "hash": DARK_SLOTS[5],
+    "local_global": "#c7bdf5", "wchoices": DARK_SLOTS[7], "salting": "#8a8a8a",
+}  # fmt: skip
+DASHBOARD_ONLY = {"pace_adaptive": ("PACE-adaptive (T10, not adopted)", "#b8b8b8")}
+
 ABLATION_ORDER = ["pace", "pace_f", "pace_c", "pace_s"]
 ABLATION_LABEL = {"pace": "PACE (full)", "pace_f": "A1 forecast, counts, fixed ε",
                   "pace_c": "A2 reactive, cost, fixed ε",
