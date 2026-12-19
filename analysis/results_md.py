@@ -144,6 +144,86 @@ def measured(lines: list[str]) -> None:
     lines += [_table(tab, "llrrrrrr"), ""]
 
 
+def _pm(m, sd, d=0, scale=1.0) -> str:
+    if pd.isna(m):
+        return ""
+    return f"{m * scale:,.{d}f}" + ("" if pd.isna(sd) else f" ± {sd * scale:,.{d}f}")
+
+
+def measured_timing(lines: list[str]) -> None:
+    f = DATA / "flink_measured.csv"
+    if not f.exists():
+        return
+    d = pd.read_csv(f)
+    order = {"hash": 0, "shuffle": 1, "pace2": 2}
+    d = d.assign(o=d.policy.map(order)).sort_values(["workload", "rate", "o"], kind="stable")
+    lines += [
+        "## 3b. Measured in Flink: throughput, latency, cost (MEASURED_FLINK, T09)",
+        "",
+        "Flink 1.20 embedded MiniCluster: **local execution in one JVM on a 4-core machine, not "
+        "a distributed deployment**. P = 4 partial workers, S = 2 routing subtasks, same heap, "
+        "trace and windows for every policy. Per-record work is **synthetic** (f0 work units × "
+        "a fixed xorshift loop; W2 uses 1 unit per record). PACE-2 is **plan replay + in-band "
+        "routing**: holders, escalation thresholds and cost weights come from the simulator's "
+        "PACE-2 run on the same trace; it is not a live adaptive system. Mean ± SD over "
+        "repeats. Method and caveats: `docs/flink_measurement.md`.",
+        "",
+        "Max throughput (unpaced replay; records/s after warm-up) and partial-state cost:",
+        "",
+    ]
+    u = d[d.rate == 0]
+    tab = pd.DataFrame({
+        "Workload": u.workload, "Policy": u.policy_label, "Runs ok": u.ok.astype(str) + "/"
+        + u.runs.astype(str), "Throughput (rec/s)": [_pm(a, b) for a, b in
+        zip(u.throughput_rps_mean, u.throughput_rps_sd, strict=True)],
+        "Partials": [_pm(a, b) for a, b in zip(u.partials_mean, u.partials_sd, strict=True)],
+        "λ count": u.lambda_count_median_mean.map(lambda v: _f(v, 2)),
+        "CPU cores": u.cpu_cores_mean_mean.map(lambda v: _f(v, 2)),
+        "Exact results": u.digest_ok.map({True: "identical", False: "DIFFER"}),
+    })  # fmt: skip
+    lines += [_table(tab, "llrrrrrl"), ""]
+    lines += ["Per-event latency at a fixed offered rate (paced replay; scheduled ingestion → "
+              "end of the partial-stage update; no window waiting), ms:", ""]  # fmt: skip
+    pc = d[d.rate > 0]
+    tab = pd.DataFrame({
+        "Workload": pc.workload, "Rate (rec/s)": pc.rate.map(lambda v: f"{v:,.0f}"),
+        "Policy": pc.policy_label, "Runs ok": pc.ok.astype(str) + "/" + pc.runs.astype(str),
+        "p50": [_pm(a, b, 2) for a, b in zip(pc.lat_p50_ms_mean, pc.lat_p50_ms_sd, strict=True)],
+        "p95": [_pm(a, b, 2) for a, b in zip(pc.lat_p95_ms_mean, pc.lat_p95_ms_sd, strict=True)],
+        "p99": [_pm(a, b, 2) for a, b in zip(pc.lat_p99_ms_mean, pc.lat_p99_ms_sd, strict=True)],
+        "Max source lag": [_pm(a, b, 0) for a, b in zip(pc.src_max_lag_ms_mean,
+                                                          pc.src_max_lag_ms_sd, strict=True)],
+    })  # fmt: skip
+    lines += [_table(tab, "lrllrrrr"), ""]
+    lines += ["The higher rate of each workload is above Hash's measured capacity and at 85–92 % "
+              "of the best policy's; queues grow during those runs, so their latencies describe "
+              "overload, not a steady state.", ""]  # fmt: skip
+    c = d[d.rate == 0].groupby("workload").mean(numeric_only=True)
+    lines += ["Measured per-record cost (1 in 64 records by id, after the first 20 % of records; "
+              "service = synthetic work + state update), mean over the unpaced runs of all "
+              "policies. Fallback: share of sampled records whose key has < 20 samples and "
+              "would use the global per-unit mean:", ""]  # fmt: skip
+    tab = pd.DataFrame({
+        "Workload": c.index, "Samples/run": c.samples_per_run.astype(int),
+        "µs per unit, p50": c.svc_per_unit_p50_us_mean.map(lambda v: _f(v, 2)),
+        "p99": c.svc_per_unit_p99_us_mean.map(lambda v: _f(v, 1)),
+        "CV": c.svc_per_unit_cv_mean.map(lambda v: _f(v, 2)),
+        "Per-key CV (median)": c.per_key_cv_median_mean.map(lambda v: _f(v, 2)),
+        "Spearman(work, time)": c.spearman_work_svc_mean.map(lambda v: _f(v, 3)),
+        "Keys with own estimate": [f"{a:.0f} of {b:.0f}" for a, b in zip(
+            c.keys_with_own_estimate_mean, c.keys_sampled_mean, strict=True)],
+        "Fallback": c.rare_key_fallback_share_mean.map(lambda v: f"{v * 100:.1f} %"),
+    })  # fmt: skip
+    lines += [
+        _table(tab, "lrrrrrrrr"),
+        "",
+        "W2 has 1 work unit per record, so there is no "
+        "rank correlation to report. The p99 per unit is several times the median "
+        "because timed intervals include preemption on the 4 shared cores.",
+        "",
+    ]
+
+
 def gates(lines: list[str]) -> None:
     h = pd.read_csv(DATA / "hash_skew.csv")
     fc = pd.read_csv(DATA / "forecast.csv")
@@ -165,11 +245,14 @@ def missing(lines: list[str]) -> None:
     lines += [
         "## 5. Not measured or not yet run",
         "",
-        "- **Flink latency and throughput:** not measured (backlog T09). Every latency number "
-        "above is simulated.",
+        "- **Flink latency and throughput** are measured only in §3b: local MiniCluster, synthetic "
+        "per-record work, Hash/Shuffle/PACE-2 only, PACE-2 as plan replay. Every other latency "
+        "number is simulated. Not measured: distributed deployment, network bytes, window "
+        "completion latency, CheckCo\\*/PKG/PACE-lazy in Flink, online re-planning in Flink.",
         "- **New-tier comparisons** (2 h scored slices under `docs/data_protocol.md`, fairness "
         "and statistics of T11): not run yet. No new-tier numbers exist.",
-        "- **Merge, CPU, memory and network cost:** not measured; extra partials is the proxy.",
+        "- **Merge and network cost:** not measured; extra partials is the proxy. Process CPU "
+        "and RSS are measured only for the §3b runs.",
         "- **Sa-Stream, Pd-Stream, Dalton:** not reimplemented. CheckCo\\*, D-Choices\\* and "
         "W-Choices\\* are provisional reimplementations from published summaries.",
         "- **Drift and recovery timeline figure, measured latency/throughput figure:** wait on "
@@ -189,7 +272,8 @@ def render() -> str:
         "<!-- Generated by analysis/results_md.py from web/public/data/. Do not edit. -->",
         "",
         "Evidence labels: **SIMULATED** (trace-driven queue simulator, Lindley FIFO per "
-        "worker); **MEASURED_FLINK** (Flink MiniCluster, routing counts only). W4 is "
+        "worker); **MEASURED_FLINK** (Flink MiniCluster, local: routing counts in §3, throughput, "
+        "latency and cost in §3b). W4 is "
         "**synthetic**; W1–W3 are real traces. Starred baselines are provisional "
         "reimplementations.",
         "",
@@ -197,6 +281,7 @@ def render() -> str:
     fresh(lines)
     ablation(lines)
     measured(lines)
+    measured_timing(lines)
     gates(lines)
     missing(lines)
     return "\n".join(lines)

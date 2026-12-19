@@ -1,7 +1,8 @@
 """Export the results behind the project dashboard (data/dashboard/, gitignored).
 
 Every number the dashboard shows comes from these files; the page does no scoring of its own.
-All rows are SIMULATED except fidelity.csv (Flink MiniCluster routing counts, no timing).
+All rows are SIMULATED except fidelity.csv (Flink MiniCluster routing counts, no timing) and
+flink_measured.csv (MEASURED_FLINK: MiniCluster throughput, latency, cost; T09).
 
 Files:
 - fresh_cells.csv   fresh-data evaluation, one row per (dataset, cell, P, policy), seed means
@@ -11,6 +12,8 @@ Files:
                     Pareto count, cells >= 0.9, attainment mean/min, extra partials, n cells
 - fidelity.csv      E0-lite: simulator vs Flink per-subtask record counts (MEASURED_FLINK,
                     routing only)
+- flink_measured.csv T09: Hash/Shuffle/PACE-2 measured on the MiniCluster (local, one JVM;
+                    synthetic per-record work), mean and SD over repeats
 - web/lib/policy_style.ts  policy labels and colours, generated from analysis/style.py so the
                     dashboard and the paper figures agree
 - ablation.csv      PACE-2 ablation summary (analysis/ablation2.py)
@@ -133,6 +136,15 @@ def fidelity() -> pd.DataFrame | None:
     d = pd.read_csv(f).drop(columns=["flink_wall_s"])  # wall time is hardware, not a result
     d["policy_label"] = d.policy.map(label)
     return d.round(6)
+
+
+def flink_measured() -> pd.DataFrame | None:
+    f = Path("experiments/results/t09_flink/summary.csv")
+    if not f.exists():
+        return None
+    d = pd.read_csv(f)
+    d.insert(2, "policy_label", d.policy.map(label))
+    return d.round(4)
 
 
 def policy_style_ts() -> str:
@@ -303,6 +315,9 @@ def main(argv=None):
     fid = fidelity()
     if fid is not None:
         fid.to_csv(OUT / "fidelity.csv", index=False)
+    fm = flink_measured()
+    if fm is not None:
+        fm.to_csv(OUT / "flink_measured.csv", index=False)
     Path("web/lib/policy_style.ts").write_text(policy_style_ts(), encoding="utf-8")
     ablation().to_csv(OUT / "ablation.csv", index=False)
     experiments().to_csv(OUT / "experiments.csv", index=False)

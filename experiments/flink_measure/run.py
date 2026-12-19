@@ -14,7 +14,8 @@ PACE-2 here is plan replay + in-band routing: holders, escalation thresholds and
 weights come from the simulator's PACE-2 policy run offline on the same trace; the Flink router
 makes the per-record choices. It is not a live adaptive system (no online re-planning).
 
-    uv run python -m experiments.flink_measure.run --workloads w4 w2 --rates-w4 50000 90000 --rates-w2 60000 130000 --repeats 3
+    uv run python -m experiments.flink_measure.run --workloads w4 w2 \\
+        --rates-w4 50000 90000 --rates-w2 60000 130000 --repeats 3
 Output: experiments/results/t09_flink/{runs.csv, summary.csv, meta.json, raw/}.
 """
 
@@ -182,6 +183,38 @@ def parse(out: Path, n: int, warmup_id: int, paced: bool) -> dict:
     }  # fmt: skip
 
 
+SUMMARY_COLS = {
+    "throughput_rps": "unpaced", "lat_p50_ms": "paced", "lat_p95_ms": "paced",
+    "lat_p99_ms": "paced", "lat_max_ms": "paced", "src_max_lag_ms": "paced",
+    "partials": "all", "lambda_count_median": "all", "cpu_cores_mean": "all",
+    "rss_max_mb": "all", "gc_ms": "all", "svc_per_unit_p50_us": "all",
+    "svc_per_unit_p99_us": "all", "svc_per_unit_cv": "all", "per_key_cv_median": "all",
+    "spearman_work_svc": "all", "rare_key_fallback_share": "all",
+    "keys_with_own_estimate": "all", "keys_sampled": "all",
+}  # fmt: skip
+
+
+def summarize(df: pd.DataFrame) -> pd.DataFrame:
+    """Mean and sample SD over repeats per (workload, policy, rate); failed runs are counted,
+    never averaged. digest_ok: every ok run of the workload produced the same exact results."""
+    ok = df[df.status == "ok"]
+    same = ok.groupby("workload").digest.nunique().eq(1)
+    out = []
+    for (wl, pol, rate), g in df.groupby(["workload", "policy", "rate"], sort=True):
+        o = g[g.status == "ok"]
+        row = {"workload": wl, "policy": pol, "rate": rate, "runs": len(g), "ok": len(o),
+               "failed": int((g.status == "failed").sum()),
+               "conserved": bool(o.conserved.all()) if len(o) else False,
+               "digest_ok": bool(same.get(wl, False)),
+               "samples_per_run": int(o.samples.min()) if len(o) else 0}  # fmt: skip
+        for c, when in SUMMARY_COLS.items():
+            if when == "all" or (when == "paced") == (rate > 0):
+                row[f"{c}_mean"] = o[c].mean()
+                row[f"{c}_sd"] = o[c].std(ddof=1)
+        out.append(row)
+    return pd.DataFrame(out)
+
+
 def run(workloads, rates: dict, repeats: int, unit_iters: int, out: Path = OUT, seed: int = 1):
     cp = classpath()
     raw = out / "raw"
@@ -215,10 +248,12 @@ def run(workloads, rates: dict, repeats: int, unit_iters: int, out: Path = OUT, 
                 print({k: row[k] for k in row if k != "error"}, flush=True)
                 pd.DataFrame(rows).to_csv(out / "runs.csv", index=False)
     df = pd.DataFrame(rows)
+    summarize(df).to_csv(out / "summary.csv", index=False)
     meta = _meta({"P": P, "S": S, "sample_every": SAMPLE_EVERY, "warmup_fraction":
                   WARMUP_FRACTION, "n_min_key": N_MIN_KEY, "unit_iters": unit_iters,
                   "rates": rates, "repeats": repeats, "workloads": {w: WORKLOADS[w] for w in
                   workloads}, "w4_zipf": W4.__dict__, "jvm": "-Xms3g -Xmx3g",
+                  "buffer_timeout_ms": 1,
                   "policies": POLICIES})  # fmt: skip
     meta["java"] = subprocess.run(["java", "-version"], capture_output=True, text=True).stderr
     meta["flink"] = "1.20.6 (embedded MiniCluster, local execution)"
@@ -235,7 +270,13 @@ def main(argv=None):
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--unit-iters", type=int, default=12_000)
     ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--summarize-only", action="store_true", help="rebuild summary.csv")
     a = ap.parse_args(argv)
+    if a.summarize_only:
+        s = summarize(pd.read_csv(a.out / "runs.csv", dtype={"digest": str}))
+        s.to_csv(a.out / "summary.csv", index=False)
+        print(s.to_string())
+        return
     rates = {"w4": a.rates_w4, "w2": a.rates_w2}
     df = run(a.workloads, rates, a.repeats, a.unit_iters, a.out)
     print(df.drop(columns=["error"]).to_string())

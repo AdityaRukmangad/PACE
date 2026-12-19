@@ -30,6 +30,13 @@ import org.apache.flink.util.CloseableIterator;
 public final class Bench {
   private Bench() {}
 
+  /**
+   * Network-buffer flush timeout for every run (Flink's default is 100 ms, which would dominate
+   * per-event latency: a record waits in a partly filled output buffer until the flush). Same for
+   * every policy and mode.
+   */
+  static final long BUFFER_TIMEOUT_MS = 1;
+
   static long fnv1a(String s) {
     long h = 0xcbf29ce484222325L;
     for (byte b : s.getBytes(StandardCharsets.UTF_8)) {
@@ -84,6 +91,7 @@ public final class Bench {
     conf.setString("taskmanager.memory.process.size", "3g");
     StreamExecutionEnvironment env =
         StreamExecutionEnvironment.createLocalEnvironment(Math.max(p, s), conf);
+    env.setBufferTimeout(BUFFER_TIMEOUT_MS);
     var source =
         env.addSource(new PacedSource(trace.toString(), rate, srcStats.toString()), "paced")
             .setParallelism(1);
