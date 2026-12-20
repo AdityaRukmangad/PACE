@@ -46,7 +46,7 @@ Mean attainment across all cells is \FreshPaceTwoAttMean{} for PACE-2. Among the
 \input{tables/fresh_tally}
 \end{table}
 
-\textbf{Which changes matter (ablation).} We removed one PACE-2 component at a time, and separately reset the setpoint to $\beta=0.8$, on the same fresh W4, W2 and W3 data (Table~\ref{tab:abl2}). This is analysis only: it was fixed before running, and no variant is adopted from it. Differences are paired over (cell, seed) runs. The $p$-values are Wilcoxon signed-rank tests without correction; under Holm correction over the six variants, every conclusion below holds except the small W2 drain effect.
+\textbf{Which changes matter (ablation).} We removed one PACE-2 component at a time, and separately reset the setpoint to $\beta=0.8$, on the same fresh W4, W2 and W3 data (Table~\ref{tab:abl2}). This is analysis only: it was fixed before running, and no variant is adopted from it. Differences are paired over (cell, seed) runs. The $p$-values are Wilcoxon signed-rank tests without correction; under Holm correction~\cite{holm1979} over the six variants, every conclusion below holds except the small W2 drain effect.
 \begin{itemize}
 \item \textbf{P, LPT placement,} matters most on W4. Without it, attainment falls by \AbltwoWfourNoPDatt{} ($p=\AbltwoWfourNoPPatt$), and only \AbltwoWfourNoPMet{} cells meet the target. On W2 it has no effect (\AbltwoWtwoNoPDatt{}, $p=\AbltwoWtwoNoPPatt$).
 \item \textbf{E, escalation,} matters on both: \AbltwoWfourNoEDatt{} on W4 and \AbltwoWtwoNoEDatt{} on W2 (both $p\le\AbltwoWtwoNoEPatt$). On W4, removing E also adds \AbltwoWfourNoEDfan{} partials per window, because the plan then splits more.

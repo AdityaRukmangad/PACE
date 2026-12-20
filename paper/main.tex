@@ -1,4 +1,4 @@
-\documentclass[journal]{IEEEtran}
+\documentclass[conference]{IEEEtran}
 \usepackage{cite}
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{graphicx}
@@ -19,6 +19,9 @@
 \newunicodechar{×}{\ensuremath{\times}}
 
 \newtheorem{proposition}{Proposition}
+\makeatletter % second row of author blocks
+\newcommand{\linebreakand}{\end{@IEEEauthorhalign}\hfill\mbox{}\par\mbox{}\hfill\begin{@IEEEauthorhalign}}
+\makeatother
 \newcommand{\draftnote}[1]{\textcolor{red!70!black}{[#1]}}
 \graphicspath{{figures/}}
 \input{numbers}
@@ -26,9 +29,34 @@
 
 \begin{document}
 
-\title{PACE: Predictive, Cost-Aware, SLO-Driven Key Splitting for Skewed Stream Aggregation\\ --- A Prototype and Simulation Study}
+\title{PACE: Predictive, Cost-Aware, SLO-Driven Key Splitting for Skewed Stream Aggregation}
 
-\author{PACE team, RVCE (AI372IA)\thanks{Draft generated from the project repository; see the status note on the first page.}}
+\author{
+\IEEEauthorblockN{Anuj Devpura}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering (Data Science)}\\
+\textit{RV College of Engineering}\\
+Bengaluru, India\\
+anujdepura.cd23@rvce.edu.in}
+\and
+\IEEEauthorblockN{Aditya Rukmangad}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering (Data Science)}\\
+\textit{RV College of Engineering}\\
+Bengaluru, India\\
+adityarukmangad.cd23@rvce.edu.in}
+\linebreakand
+\IEEEauthorblockN{Dhruv Dhankher}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering (Data Science)}\\
+\textit{RV College of Engineering}\\
+Bengaluru, India\\
+dhruvdhankher.cd23@rvce.edu.in}
+\and
+\IEEEauthorblockN{Jyoti Shetty}
+\IEEEauthorblockA{Associate Professor\\
+\textit{Dept. of Computer Science and Engineering}\\
+\textit{RV College of Engineering}\\
+Bengaluru, India\\
+jyotishetty@rvce.edu.in}
+}
 
 \maketitle
 
@@ -43,7 +71,7 @@ stream processing, load balancing, key splitting, data skew, tail latency, Apach
 \noindent\fbox{\parbox{0.96\columnwidth}{\small\textbf{Scope.} Latency results are simulated except \S\ref{sec:t09}, measured on one machine (Flink MiniCluster) with synthetic per-record work; there PACE-2 replays plans computed offline and routes records live. W4 is synthetic; W1--W3 are real traces. CheckCo* and D-/W-Choices* are provisional reimplementations from published summaries; Sa-Stream, Pd-Stream and Dalton are not reimplemented. Hot keys are tracked by exact per-epoch counts, and per-key cost is the true cost with noise. No claim of priority is made.}}
 
 \section{Introduction}
-\IEEEPARstart{D}{ata} parallel stream processors such as Apache Flink~\cite{carbone2015flink} partition a keyed stream by hashing the key: all records of a key reach the same worker, which keeps keyed state local and results exact. Real keys are skewed. When one key carries more load than a worker can absorb, hashing cannot help, and even moderate skew piles several heavy keys onto a few workers. The slowest worker then bounds throughput and dominates tail latency.
+\IEEEPARstart{D}{ata} parallel stream processors such as Apache Flink~\cite{carbone2015flink,fragkoulis2024survey} partition a keyed stream by hashing the key: all records of a key reach the same worker, which keeps keyed state local and results exact. Real keys are skewed. When one key carries more load than a worker can absorb, hashing cannot help, and even moderate skew piles several heavy keys onto a few workers. The slowest worker then bounds throughput and dominates tail latency, which is what latency-sensitive services are judged by~\cite{dean2013tail}.
 
 Key splitting sends a hot key to several workers and merges their partial results downstream. Partial Key Grouping (PKG)~\cite{nasir2015pkg} gives every key two hash choices and picks the less loaded; D-Choices and W-Choices~\cite{nasir2016dchoices} give heavy hitters more choices; later work weighs the aggregation (merge) cost of splitting against imbalance~\cite{katsipoulakis2017holistic,zapridou2022dalton}, predicts hot keys~\cite{sastream2026}, or packs split pieces with list-scheduling bounds and re-plans at checkpoints~\cite{checkco2026}. These schemes share three choices that we question for latency-sensitive aggregation:
 \begin{enumerate}
@@ -64,13 +92,15 @@ We do not claim that forecasting hot keys, cost-aware partitioning, or list-sche
 \section{Background and related work}\label{sec:related}
 \textbf{Hash partitioning and its fixes in Flink.} Flink maps a key to one of \emph{maxParallelism} key groups with a murmur hash of the key's hash code, then maps key groups to operator instances in contiguous ranges~\cite{carbone2017state}. Practitioners use two built-in remedies: local-global (two-phase) aggregation, which pre-combines records before the shuffle and works only for combinable functions, and manual salting of known hot keys, which needs a merge stage and a static list of keys.
 
-\textbf{Key splitting with choices.} PKG~\cite{nasir2015pkg} routes each record to the less loaded of two hash choices using only the sender's local load counts, so every key has at most two partial states. When the most frequent key exceeds $2/P$ of the stream, two choices cannot balance; D-Choices and W-Choices~\cite{nasir2016dchoices} detect heavy hitters and give them $d>2$ choices or all workers. Distribution-aware key grouping~\cite{rivetti2015dkg} and partitioning functions for stateful parallelism~\cite{gedik2014partitioning} trade balance against state migration and memory. All of these count tuples and react to observed frequencies.
+\textbf{Key splitting with choices.} PKG~\cite{nasir2015pkg} routes each record to the less loaded of two hash choices using only the sender's local load counts, so every key has at most two partial states. When the most frequent key exceeds $2/P$ of the stream, two choices cannot balance; D-Choices and W-Choices~\cite{nasir2016dchoices} detect heavy hitters and give them $d>2$ choices or all workers. Distribution-aware key grouping~\cite{rivetti2015dkg} and partitioning functions for stateful parallelism~\cite{gedik2014partitioning} trade balance against state migration and memory; Fang et al.~\cite{fang2017skewness} keep a routing table of selected keys and trade migration cost, table size and imbalance. PStream~\cite{chen2021pstream} shuffles hot keys and hashes cold ones, FlexSP~\cite{chen2024flexsp} gives only a fraction $\beta$ of keys a second choice, and Prompt~\cite{abdelhamid2020prompt} repartitions skewed micro-batches. All of these count tuples and react to observed frequencies.
 
 \textbf{Cost of splitting.} Katsipoulakis et al.~\cite{katsipoulakis2017holistic} show that splitting moves cost into aggregation and choose partitioning to balance both; Dalton~\cite{zapridou2022dalton} learns the choice with reinforcement learning. The trigger ``split only when it pays'' is therefore established. These systems do not target a latency SLO.
 
-\textbf{Prediction and recent systems.} Sa-Stream~\cite{sastream2026} predicts key frequencies with decaying history and adapts a hot-key threshold that trades imbalance against split overhead; Pd-Stream~\cite{pdstream2026} identifies hot keys by popularity and groups them differently from cold keys, weighing balance against grouping cost. CheckCo~\cite{checkco2026} sets split counts in proportion to estimated key frequency, packs the pieces by longest-processing-time first, and rebuilds the assignment at every checkpoint. From their abstracts, none of these sets the number of splits from a latency target or weights load by measured per-key cost; we have not compared the full texts line by line, and our CheckCo* reimplementation is provisional.
+\textbf{Prediction and recent systems.} Sa-Stream~\cite{sastream2026} predicts key frequencies with decaying history and adapts a hot-key threshold that trades imbalance against split overhead; Pd-Stream~\cite{pdstream2026} identifies hot keys by popularity and groups them differently from cold keys, weighing balance against grouping cost. CheckCo~\cite{checkco2026} sets split counts in proportion to estimated key frequency, packs the pieces by longest-processing-time first, and rebuilds the assignment at every checkpoint; checkpoint behaviour itself degrades under skew~\cite{siachamis2024checkmate}. From their abstracts, none of these sets the number of splits from a latency target or weights load by measured per-key cost; we have not compared the full texts line by line, and our CheckCo* reimplementation is provisional.
 
-\textbf{Positioning.} PACE borrows list scheduling and its bound from Graham~\cite{graham1969bounds} (as CheckCo does), forecasting from standard practice~\cite{hyndman2021fpp3} and the queueing approximation from classical M/G/1 results~\cite{kleinrock1975queueing}. Hot keys are the top $2K$ keys by exact per-epoch count; a Space-Saving sketch~\cite{metwally2005spacesaving} would bound memory but is not implemented. What we evaluate is the formulation (latency-derived cap, minimum fan-out) and its effect.
+\textbf{Migration and elasticity.} A second line of work moves keyed state instead of splitting keys: Megaphone~\cite{hoffmann2019megaphone} migrates state in fine-grained steps to avoid latency spikes, Rhino~\cite{delmonte2020rhino} handles very large state, Meces~\cite{gu2022meces} moves hot-key state first during rescaling, and Elasticutor~\cite{wang2019elasticutor} reallocates cores to executors instead of repartitioning keys. Auto-scalers such as DS2~\cite{kalavri2018ds2} choose the parallelism itself, and Flink~2.0 moves state to remote storage~\cite{mei2025flink2}, which changes the cost of migration but not routing. Surveys cover these mechanisms in depth~\cite{roger2019survey,cardellini2022runtime}. PACE is complementary: it keeps $P$ fixed and changes only routing, at window boundaries, so no state moves.
+
+\textbf{Positioning.} PACE borrows list scheduling and its bound from Graham~\cite{graham1969bounds} (as CheckCo does), forecasting from standard practice~\cite{hyndman2021fpp3} and the queueing approximation from classical M/G/1 results~\cite{kleinrock1975queueing}. Hot keys are the top $2K$ keys by exact per-epoch count; a Space-Saving sketch~\cite{metwally2005spacesaving} or a newer heavy-hitter structure~\cite{ngo2025chk} would bound memory but is not implemented. Windows are plain tumbling windows; general window aggregation~\cite{traub2021scotty} is orthogonal. What we evaluate is the formulation (latency-derived cap, minimum fan-out) and its effect.
 
 \section{Problem model}\label{sec:model}
 An operator has $P$ workers of capacity 1 (utilisation units). Time is cut into event-time epochs of length $\Delta$, equal to the aggregation window. Key $k$ arrives at rate $r_k$ with mean per-record cost $c_k$ seconds, so its load is $\ell_k=r_k c_k$. A plan gives key $k$ $s_k\in\{1,\dots,P\}$ splits on distinct workers $\pi(k,1..s_k)$; each split receives $\ell_k/s_k$. Cold keys stay hashed and contribute $b_i$ to worker $i$, whose load is
@@ -154,7 +184,7 @@ t-digest~\cite{dunning2021tdigest} merges only approximately; we report its quan
 
 \section{Threats to validity}\label{sec:threats}
 \begin{itemize}
-\item \emph{Simulated latency.} Outside \S\ref{sec:t09}, latency comes from a queue model without network, serialisation, garbage collection or backpressure. The Flink measurement runs on one machine with synthetic work and replayed plans; it checks the ranking, not absolute performance in a cluster.
+\item \emph{Simulated latency.} Outside \S\ref{sec:t09}, latency comes from a queue model without network, serialisation, garbage collection or backpressure. The Flink measurement runs on one machine with synthetic work and replayed plans; it checks the ranking, not absolute performance in a cluster, where sustainable throughput and latency need a distributed benchmark~\cite{karimov2018benchmarking}.
 \item \emph{Revisions after losses.} PACE-2 was designed after diagnosing PACE's losses. It was tuned only on separate data and frozen, but the W4 generator it was diagnosed on also produces the evaluation traces (with other seeds).
 \item \emph{Short and correlated data.} The newly recorded W2/W3 streams last 3.5\,h, and cells that share a trace across $P$ are not independent; we report intervals, not significance.
 \item \emph{Capacity reference.} Real traces use workers sized for the 95th-percentile window, chosen after sizing for the mean overloaded every policy at the daily peak.
