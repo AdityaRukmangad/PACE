@@ -1,0 +1,1162 @@
+% ════════════════════════════════════════════════════════════════════════════
+%  PACE project report (RVCE open-ended project template).
+%  Upload this whole folder to Overleaf and compile main.tex with pdfLaTeX + BibTeX.
+%
+%  IMAGE FILENAME MAP — all files are in this folder.
+%
+%  rvce_logo.png    <- RVCE logo
+%  fig_overview.png <- Dashboard: Overview tab
+%  fig_latest.png   <- Dashboard: Latest results tab
+%  fig_replay.png   <- Dashboard: Live replay tab
+%  fig_earlier.png  <- Dashboard: Earlier results (historical) tab
+%  fig_checks.png   <- Dashboard: Ablation and checks (historical) tab
+%  fig_regime.png   <- Paper figure: fresh-data winner per W4 cell
+%  fig_drift.png    <- Paper figure: recovery after a hot-set change
+% ════════════════════════════════════════════════════════════════════════════
+
+\documentclass[12pt,a4paper]{report}
+
+% ── Packages ────────────────────────────────────────────────────────────────
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{titletoc}
+\usepackage{tocloft}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{parskip}
+\usepackage{microtype}
+\usepackage{multirow}
+\usepackage{ragged2e}
+\usepackage{tikz}
+\usepackage{eso-pic}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning}
+
+% ── Geometry ────────────────────────────────────────────────────────────────
+\usepackage[a4paper, top=28mm, bottom=26mm, left=24mm, right=20mm]{geometry}
+
+% ── Brand colors ─────────────────────────────────────────────────────────────
+\definecolor{rvorange}{RGB}{222,120,40}
+\definecolor{rvblue}{RGB}{45,110,175}
+\definecolor{burgundy}{HTML}{622423}
+
+% ── Default pagestyle = empty (no header/footer on frontmatter) ───────────────
+\pagestyle{empty}
+\setlength{\headheight}{16pt}
+\setlength{\headsep}{8mm}
+\setlength{\footskip}{12mm}
+
+% ── Main-matter page style (Chapter 1 onwards) ────────────────────────────────
+\fancypagestyle{mainmatter}{%
+  \fancyhf{}
+  \fancyhead[L]{\small\textit{PACE: Predictive, Cost-Aware, SLO-Driven Key Splitting for Skewed Stream Aggregation}}
+  \fancyfoot[L]{\small CSE (Data Science)}
+  \fancyfoot[C]{\small 2026-27}
+  \fancyfoot[R]{\small Page \thepage}
+  \renewcommand{\headrulewidth}{0.8pt}
+  \renewcommand{\footrulewidth}{0.8pt}
+}
+
+% Burgundy-colored header/footer rules
+\makeatletter
+\renewcommand{\headrule}{%
+  {\color{burgundy}\hrule height \headrulewidth width \headwidth}%
+  \vskip-\headrulewidth}
+\renewcommand{\footrule}{%
+  \vskip-\footrulewidth\vskip-0.3\normalbaselineskip
+  {\color{burgundy}\hrule width \headwidth height \footrulewidth}%
+  \vskip0.3\normalbaselineskip}
+\makeatother
+
+% ── Chapter divider page: centered, large font ───────────────────────────────
+\newcommand{\chapterdivpage}[2]{%
+  \clearpage
+  \thispagestyle{mainmatter}
+  \vspace*{\fill}
+  \begin{center}
+    {\fontsize{24}{30}\selectfont\bfseries CHAPTER #1}\\[16pt]
+    {\fontsize{20}{26}\selectfont\bfseries #2}
+  \end{center}
+  \vspace*{\fill}
+  \clearpage
+}
+
+% ── Plain arabic numbering ────────────────────────────────────────────────────
+\renewcommand{\theequation}{\arabic{equation}}
+\renewcommand{\thetable}{\arabic{table}}
+\renewcommand{\thefigure}{\arabic{figure}}
+
+% ── TOC / LoT / LoF ──────────────────────────────────────────────────────────
+\renewcommand{\cftchapfont}{\normalfont}
+\renewcommand{\cftchappagefont}{\normalfont}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\setlength{\cftbeforechapskip}{4pt}
+\setlength{\cftbeforefigskip}{1pt}
+\renewcommand{\cfttoctitlefont}{\hfill\fontsize{16}{20}\selectfont\bfseries}
+\renewcommand{\cftaftertoctitle}{\hfill}
+\renewcommand{\cftlottitlefont}{\hfill\fontsize{16}{20}\selectfont\bfseries}
+\renewcommand{\cftafterlottitle}{\hfill}
+\renewcommand{\cftloftitlefont}{\hfill\fontsize{16}{20}\selectfont\bfseries}
+\renewcommand{\cftafterloftitle}{\hfill}
+
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=black, citecolor=black}
+
+\setstretch{1.5}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\captionsetup{font={footnotesize,bf}, labelsep=colon}
+\captionsetup[table]{position=top}
+\captionsetup[figure]{position=bottom}
+
+\lstset{
+    language=Python,
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\bfseries\color{black},
+    commentstyle=\color{gray},
+    stringstyle=\color{black},
+    breaklines=true,
+    breakatwhitespace=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny,
+    xleftmargin=1.5em,
+    xrightmargin=0.5em,
+    showstringspaces=false,
+    tabsize=4,
+    captionpos=b
+}
+
+\titleformat{\section}{\normalfont\bfseries\fontsize{14}{17}\selectfont}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalfont\bfseries\fontsize{12}{15}\selectfont}{\thesubsection}{0.8em}{}
+\titleformat{\subsubsection}{\normalfont\bfseries\fontsize{12}{15}\selectfont}{\thesubsubsection}{0.8em}{}
+
+\newcommand{\rvchap}[2]{%
+  \begin{center}
+    {\fontsize{14}{17}\selectfont\bfseries Chapter #1}\\[6pt]
+    {\fontsize{16}{20}\selectfont\bfseries #2}
+  \end{center}\vspace{4pt}}
+\newcommand{\rvhead}[1]{%
+  \begin{center}{\fontsize{16}{20}\selectfont\bfseries #1}\end{center}\vspace{4pt}}
+
+\tikzset{
+  stage/.style={rectangle, rounded corners=2pt, draw=rvblue!80, fill=rvblue!5,
+                line width=0.6pt, text width=3.4cm, align=center, minimum height=0.9cm,
+                font=\footnotesize},
+  term/.style={ellipse, draw=black, fill=gray!8, align=center, minimum height=0.8cm,
+               font=\footnotesize},
+  tier/.style={rectangle, draw=black!55, line width=0.5pt, align=center, font=\footnotesize},
+  arrow/.style={-{Stealth[length=2mm]}, line width=0.6pt}
+}
+
+% ── Reference list: numbered [n] list under the template's REFERENCES heading
+%    (BibTeX, IEEEtran style, entries in order of first citation) ─────────────
+\makeatletter
+\renewenvironment{thebibliography}[1]{%
+  \list{\@biblabel{\@arabic\c@enumiv}}%
+       {\settowidth\labelwidth{\@biblabel{#1}}%
+        \leftmargin\labelwidth\advance\leftmargin\labelsep
+        \usecounter{enumiv}\let\p@enumiv\@empty
+        \renewcommand\theenumiv{\@arabic\c@enumiv}}%
+  \sloppy\clubpenalty4000\@clubpenalty\clubpenalty\widowpenalty4000\sfcode`\.\@m}%
+  {\def\@noitemerr{\@latex@warning{Empty `thebibliography' environment}}\endlist}
+\makeatother
+
+\begin{document}
+% Border box active for all frontmatter pages (cover → List of Figures)
+\AddToShipoutPictureBG{%
+  \put(\LenToUnit{13mm},\LenToUnit{9mm}){%
+    {\setlength{\fboxrule}{1.5pt}%
+     \framebox(\LenToUnit{\dimexpr\paperwidth-22mm\relax},\LenToUnit{\dimexpr\paperheight-18mm\relax}){}}%
+  }%
+}
+
+% ════════════════════════════════════════════════════════════════════════════
+%  COVER PAGE
+% ════════════════════════════════════════════════════════════════════════════
+\begin{titlepage}
+\pagenumbering{gobble}
+\begin{center}
+\setstretch{1.2}
+
+{\large\textbf{\textcolor{rvorange}{RV COLLEGE OF ENGINEERING\textsuperscript{\textregistered}, BENGALURU-59}}}\\[2pt]
+{\normalsize\textcolor{rvorange}{(Autonomous Institution Affiliated to VTU, Belagavi)}}\\[16pt]
+
+{\large\textbf{\textcolor{rvorange}{DEPARTMENT OF COMPUTER SCIENCE AND ENGINEERING}}}\\[2pt]
+{\large\textbf{\textcolor{rvorange}{(DATA SCIENCE)}}}\\[16pt]
+
+\includegraphics[width=2.8cm]{rvce_logo.png}\\[16pt]
+
+{\large\textbf{\textcolor{rvblue}{PACE: Predictive, Cost-Aware, SLO-Driven}}}\\[4pt]
+{\large\textbf{\textcolor{rvblue}{Key Splitting for Skewed Stream Aggregation}}}\\[6pt]
+{\normalsize\textit{(Stream Processing Analytics Report)}}\\[12pt]
+
+{\large\textbf{STREAM PROCESSING ANALYTICS}}\\[2pt]
+{\large\textbf{[AI372IA]}}\\[10pt]
+{\normalsize\textbf{VII SEMESTER}}\\[6pt]
+{\normalsize\textbf{OPEN-ENDED PROJECT REPORT}}\\[16pt]
+
+{\normalsize\textbf{Submitted by}}\\[10pt]
+\makebox[0.72\textwidth]{\textbf{Aditya Rukmangad}\hfill\textbf{1RV23CD004}}\\[6pt]
+\makebox[0.72\textwidth]{\textbf{Anuj Devpura}\hfill\textbf{1RV23CD010}}\\[6pt]
+\makebox[0.72\textwidth]{\textbf{Dhruv Dhankher}\hfill\textbf{1RV23CD015}}\\[16pt]
+
+{\normalsize\textbf{Under the guidance of}}\\[10pt]
+\textcolor{rvorange}{\textbf{Dr. Jyoti Shetty}}\\[2pt]
+{\normalsize Associate Professor, Dept. of CSE, RVCE}\\[2pt]
+{\normalsize\textit{(Faculty -- Theory \& Lab)}}\\[16pt]
+
+{\normalsize\textbf{Bachelor of Engineering}}\\[1pt]
+{\normalsize\textbf{in}}\\[1pt]
+{\normalsize\textbf{Computer Science and Engineering (Data Science)}}\\[12pt]
+{\normalsize\textbf{\textcolor{rvblue}{2026 -- 2027}}}
+
+\end{center}
+\end{titlepage}
+
+% ════════════════════════════════════════════════════════════════════════════
+%  CERTIFICATE
+% ════════════════════════════════════════════════════════════════════════════
+\newpage
+\pagenumbering{roman}
+\setcounter{page}{1}
+\thispagestyle{empty}
+\begin{center}
+{\large\textbf{\textcolor{rvorange}{RV COLLEGE OF ENGINEERING\textsuperscript{\textregistered}, BENGALURU-59}}}\\[2pt]
+{\normalsize\textcolor{rvorange}{(Autonomous Institution Affiliated to VTU, Belagavi)}}\\[10pt]
+{\large\textbf{\textcolor{rvorange}{DEPARTMENT OF COMPUTER SCIENCE AND ENGINEERING}}}\\[2pt]
+{\large\textbf{\textcolor{rvorange}{(DATA SCIENCE)}}}\\[12pt]
+\includegraphics[width=2.6cm]{rvce_logo.png}\\[12pt]
+{\large\textbf{\textcolor{rvblue}{CERTIFICATE}}}
+\end{center}
+
+\vspace{10pt}
+\setstretch{1.5}
+Certified that the \textbf{Stream Processing Analytics -- Open-Ended Project Work} titled \textbf{``PACE: Predictive, Cost-Aware, SLO-Driven Key Splitting for Skewed Stream Aggregation''} is carried out by \textbf{Aditya Rukmangad (1RV23CD004)}, \textbf{Anuj Devpura (1RV23CD010)} and \textbf{Dhruv Dhankher (1RV23CD015)} who are bonafide students of RV College of Engineering, Bengaluru, in partial fulfilment for the Internal Assessment of Course: \textbf{STREAM PROCESSING ANALYTICS [AI372IA]} during the year \textbf{2026-2027}. It is certified that all corrections/suggestions indicated for the Internal Assessment have been incorporated in the report. The report has been approved as it satisfies the academic requirements in all respects.
+
+\vspace{26pt}
+\noindent
+\begin{minipage}[t]{0.5\textwidth}
+\raggedright
+\textbf{Dr. Jyoti Shetty}\\
+Faculty In-charge\\
+Dept. of CSE, RVCE
+\end{minipage}%
+\begin{minipage}[t]{0.5\textwidth}
+\raggedleft
+\textbf{Dr. Shanta Rangaswamy}\\
+Head of the Department\\
+Dept. of CSE, RVCE
+\end{minipage}
+
+\vspace{26pt}
+\noindent\textbf{\underline{External Viva}}
+
+\vspace{6pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}ll}
+\textbf{Name of Examiners} & \textbf{Signature with Date} \\[12pt]
+1. & \\[12pt]
+2. & \\
+\end{tabular*}
+
+% ════════════════════════════════════════════════════════════════════════════
+%  DECLARATION
+% ════════════════════════════════════════════════════════════════════════════
+\newpage
+\thispagestyle{empty}
+\begin{center}
+{\large\textbf{\textcolor{rvorange}{RV COLLEGE OF ENGINEERING\textsuperscript{\textregistered}, BENGALURU-59}}}\\[2pt]
+{\normalsize\textcolor{rvorange}{(Autonomous Institution Affiliated to VTU, Belagavi)}}\\[10pt]
+{\large\textbf{\textcolor{rvorange}{DEPARTMENT OF COMPUTER SCIENCE AND ENGINEERING (DATA SCIENCE)}}}\\[14pt]
+{\large\textbf{\textcolor{rvblue}{DECLARATION}}}
+\end{center}
+
+\vspace{10pt}
+We, the undersigned students of Seventh Semester B.E., Department of Computer Science and Engineering (Data Science), RV College of Engineering, Bengaluru, hereby declare that the project titled \textbf{``PACE: Predictive, Cost-Aware, SLO-Driven Key Splitting for Skewed Stream Aggregation''} has been carried out by us and submitted in partial fulfilment for the Internal Assessment of the Course: \textbf{STREAM PROCESSING ANALYTICS [AI372IA]} during the academic year 2026-2027. We also declare that the matter embodied in this report has not been submitted to any other university or institution for the award of any other degree or diploma.
+
+\vspace{20pt}
+\noindent Place: Bengaluru \\
+\noindent Date:
+
+\vspace{20pt}
+\noindent
+\begin{tabular}{p{1cm}p{8cm}p{4cm}}
+ & \textbf{Name} & \textbf{Signature} \\[8pt]
+1. & Aditya Rukmangad (1RV23CD004) & \\[8pt]
+2. & Anuj Devpura (1RV23CD010) & \\[8pt]
+3. & Dhruv Dhankher (1RV23CD015) & \\
+\end{tabular}
+
+% ════════════════════════════════════════════════════════════════════════════
+%  ACKNOWLEDGEMENT
+% ════════════════════════════════════════════════════════════════════════════
+\newpage
+\thispagestyle{empty}
+\rvhead{ACKNOWLEDGEMENT}
+
+We are indebted to our faculty guide, \textbf{Dr. Jyoti Shetty}, Associate Professor, Department of CSE, RV College of Engineering, who guided both the theory and laboratory components of this course, for the wholehearted support, suggestions and invaluable advice throughout our project work and in the preparation of this report.
+
+Our sincere thanks to \textbf{Dr. Ramakanth Kumar P}, Professor \& Dean (CSE Cluster), and \textbf{Dr. Shanta Rangaswamy}, Professor \& Head, Department of Computer Science and Engineering, RVCE, for their support and encouragement.
+
+We express sincere gratitude to our beloved Principal, \textbf{Dr. K. N. Subramanya}, for his appreciation towards this project work.
+
+We thank all the teaching and technical staff of the Computer Science and Engineering Department, RVCE, for their help. Lastly, we take this opportunity to thank our family members and friends who provided constant support throughout the project work.
+
+% ════════════════════════════════════════════════════════════════════════════
+%  ABSTRACT
+% ════════════════════════════════════════════════════════════════════════════
+\newpage
+\thispagestyle{empty}
+\rvhead{ABSTRACT}
+\begin{spacing}{1.25}
+
+Stream processors such as Apache Flink send every record of a key to one worker, so a few very popular (``hot'') keys can overload a few workers while the rest sit idle. The overloaded worker then sets the throughput of the whole job and its 99th-percentile (p99) latency. The common fixes either spread every record over all workers, which forces every key's partial results to be merged, or split hot keys to balance load without any notion of a latency target. This project studies a different formulation: in each window, split as few keys as possible while keeping every worker below a utilisation cap that is derived from a p99 latency target (the SLO).
+
+We built PACE, a planner that forecasts each hot key's load for the next window, weights it by the key's per-record cost, adds an uncertainty margin, derives the cap from an M/G/1 queueing approximation that is corrected online by a feedback controller, and places split pieces by list scheduling. Routing changes only at window boundaries, so two-stage aggregation stays exact without moving any state. Its revision PACE-2 adds per-record holder choice and in-window escalation of unforecast hot keys. The system consists of Python ingestion, a trace-driven simulator with queue-based latency, a two-stage Apache Flink 1.20 job in Java, a statistics pipeline and an interactive Next.js dashboard. It was evaluated on three real streams (New York taxi trips, Wikimedia edits and Bluesky likes) and on a labelled synthetic Zipf workload, against nine partitioners.
+
+On held-out data PACE-2 won the most test cells (16 of 35) and met the latency target in 34 of 35, but it did not win a majority: a reimplementation of CheckCo was cheaper at small parallelism, and round-robin attained slightly more at many times the merge cost. After a hot-set change PACE-2 was back under the target within 2 windows, against 5--19 for forecast-only designs. On a local Flink MiniCluster it sustained 105k records/s on a skewed trace against 77k for hash routing. The study shows where latency-driven key splitting pays and where simpler policies remain the better choice.
+
+\end{spacing}
+
+% ════════════════════════════════════════════════════════════════════════════
+%  ACRONYMS
+% ════════════════════════════════════════════════════════════════════════════
+\newpage
+\thispagestyle{empty}
+\rvhead{ACRONYMS}
+\begin{longtable}{p{3cm}p{11cm}}
+API & Application Programming Interface \\
+CPU & Central Processing Unit \\
+CSV & Comma-Separated Values \\
+CV & Coefficient of Variation \\
+EDA & Exploratory Data Analysis \\
+EWMA & Exponentially Weighted Moving Average \\
+FIFO & First In, First Out \\
+HLL & HyperLogLog \\
+JVM & Java Virtual Machine \\
+LPT & Longest Processing Time first \\
+LTS & Long-Term Support \\
+M/G/1 & Single-server queue with Poisson arrivals and general service times \\
+MILP & Mixed-Integer Linear Program \\
+p99 & 99th-percentile latency \\
+PACE & Predictive, Cost-aware, SLO-driven key splitting \\
+PKG & Partial Key Grouping \\
+RR & Round-Robin \\
+SLO & Service-Level Objective \\
+SSE & Server-Sent Events \\
+TLC & Taxi and Limousine Commission (New York City) \\
+UI & User Interface \\
+UTC & Coordinated Universal Time \\
+YAML & YAML Ain't Markup Language \\
+\end{longtable}
+
+% ════════════════════════════════════════════════════════════════════════════
+% TABLE OF CONTENTS
+% ════════════════════════════════════════════════════════════════════════════
+
+\clearpage
+\thispagestyle{empty}
+
+\begin{center}
+{\fontsize{16}{20}\selectfont\bfseries TABLE OF CONTENTS}
+\end{center}
+
+\vspace{10pt}
+
+\makeatletter
+\@starttoc{toc}
+\makeatother
+
+% ── LIST OF TABLES (manual, matching template format) ────────────────────────
+\newpage
+\thispagestyle{empty}
+\begin{center}
+{\fontsize{16}{20}\selectfont\bfseries LIST OF TABLES}
+\end{center}
+\vspace{8pt}
+\setstretch{1.2}
+\noindent
+\begin{tabular}{|c|p{9.8cm}|c|}
+\hline
+\textbf{Table No.} & \centering\arraybackslash\textbf{Title} & \textbf{Page No.} \\
+\hline\hline
+1 & Software stack components organized by architectural layer & \pageref{tab:sw} \\
+\hline
+2 & Hardware requirements for development, the study and a cluster deployment & \pageref{tab:hw} \\
+\hline
+3 & Mapping of project modules to source files and outputs & \pageref{tab:modmap} \\
+\hline
+4 & Evaluation metrics and the rules fixed before the runs & \pageref{tab:evalmetrics} \\
+\hline
+5 & Workloads used in the study (real and synthetic) & \pageref{tab:dataset} \\
+\hline
+6 & Simulator versus Flink routing on one synthetic trace (E0) & \pageref{tab:e0} \\
+\hline
+7 & Fresh-data scoring of the frozen PACE-2 over 35 cells & \pageref{tab:fresh} \\
+\hline
+8 & PACE-2 ablation on fresh synthetic data & \pageref{tab:abl} \\
+\hline
+9 & New-tier benchmark per workload group & \pageref{tab:t11} \\
+\hline
+10 & Throughput and p99 latency measured on a Flink MiniCluster & \pageref{tab:t09} \\
+\hline
+11 & Planner versus the exact minimum-split plan & \pageref{tab:t12} \\
+\hline
+12 & Overall results summary & \pageref{tab:summary} \\
+\hline
+\end{tabular}
+\setstretch{1.5}
+
+% ── LIST OF FIGURES (manual, one-line descriptions) ───────────────────────────
+\newpage
+\thispagestyle{empty}
+\begin{center}
+{\fontsize{16}{20}\selectfont\bfseries LIST OF FIGURES}
+\end{center}
+\vspace{8pt}
+\setstretch{1.2}
+\noindent
+\begin{tabular}{|c|p{9.8cm}|c|}
+\hline
+\textbf{Figure No.} & \centering\arraybackslash\textbf{Title} & \textbf{Page No.} \\
+\hline\hline
+1 & Project methodology from data recording to evaluation and dashboard & \pageref{fig:method} \\
+\hline
+2 & System architecture: data, planning and simulation, Flink runtime, analysis & \pageref{fig:arch} \\
+\hline
+3 & Two-stage Flink job that keeps results exact under any routing & \pageref{fig:flink} \\
+\hline
+4 & Dashboard Overview tab with plain-language summary and headline results & \pageref{fig:overview} \\
+\hline
+5 & Dashboard Live replay tab comparing two partitioners on the same stream & \pageref{fig:replay} \\
+\hline
+6 & Dashboard Latest results tab with the new-tier benchmark and Flink measurement & \pageref{fig:latest} \\
+\hline
+7 & Fresh-data winner of each synthetic cell by skew and parallelism & \pageref{fig:regime} \\
+\hline
+8 & Window p99 latency around a hot-set change & \pageref{fig:drift} \\
+\hline
+9 & Dashboard Earlier results tab (historical evaluation) & \pageref{fig:earlier} \\
+\hline
+10 & Dashboard Ablation and checks tab (historical) & \pageref{fig:checks} \\
+\hline
+\end{tabular}
+\setstretch{1.5}
+
+\clearpage
+% Border box ends here — template header/footer rules take over from Chapter 1
+\ClearShipoutPicture
+\pagestyle{mainmatter}
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% ════════════════════════════════════════════════════════════════════════════
+%  CHAPTER 1 — INTRODUCTION
+% ════════════════════════════════════════════════════════════════════════════
+\chapterdivpage{1}{INTRODUCTION}
+\rvchap{1}{INTRODUCTION}
+\addcontentsline{toc}{chapter}{Chapter 1: Introduction}
+\setcounter{chapter}{1}\setcounter{section}{0}
+
+Stream processing systems compute results over unbounded data as it arrives: counts of taxi pickups per zone, edits per wiki, likes per post. Data-parallel engines such as Apache Flink~\cite{carbone2015flink,fragkoulis2024survey} run each operator on $P$ parallel workers and, for keyed operations, send every record of a key to the same worker by hashing the key. This keeps the key's state local and the result exact, but real keys are skewed: a few keys carry a large share of the stream. The worker holding the hottest keys falls behind, its queue grows, and the slowest records -- the 99th-percentile (p99) latency by which latency-sensitive services are judged~\cite{dean2013tail} -- blow up, even while other workers are idle.
+
+\emph{Key splitting} sends a hot key to several workers and merges their partial results downstream. Every split has a price: each extra worker that holds a key emits an extra partial result per window and keeps an extra copy of the key's state. This project, \textbf{PACE}, asks how few splits are needed to keep a stated p99 latency target, and builds and evaluates a planner that answers that question once per window. The report covers the problem, the mathematics behind the planner, the software built (ingestion, simulator, Flink job, statistics and dashboard), and an evaluation on real and synthetic streams in which we report where PACE wins and where it loses.
+
+\section{State of Art Developments}
+Flink assigns a key to one of \emph{maxParallelism} key groups with a murmur hash and maps key groups to workers in contiguous ranges~\cite{carbone2017state}. Practitioners fix skew with local-global (two-phase) aggregation, which only works for combinable functions, or by manually salting a static list of hot keys. Research partitioners split keys automatically. Partial Key Grouping (PKG)~\cite{nasir2015pkg} gives each key two hash choices and routes each record to the less-loaded one; D-Choices and W-Choices~\cite{nasir2016dchoices} give detected heavy hitters more choices or all workers. Distribution-aware key grouping~\cite{rivetti2015dkg}, partitioning functions for stateful parallelism~\cite{gedik2014partitioning} and routing tables for selected keys~\cite{fang2017skewness} trade balance against migration and memory. PStream~\cite{chen2021pstream}, FlexSP~\cite{chen2024flexsp} and Prompt~\cite{abdelhamid2020prompt} treat hot and cold keys differently or repartition skewed micro-batches.
+
+A second line of work recognises that splitting moves cost into aggregation: Katsipoulakis et al.~\cite{katsipoulakis2017holistic} balance both, and Dalton~\cite{zapridou2022dalton} learns the choice with reinforcement learning. Recent systems predict hot keys: Sa-Stream~\cite{sastream2026} forecasts key frequencies with decaying history, Pd-Stream~\cite{pdstream2026} groups popular keys differently, and CheckCo~\cite{checkco2026} sizes splits by estimated frequency, packs pieces by longest-processing-time first and re-plans at every checkpoint; checkpointing itself degrades under skew~\cite{siachamis2024checkmate}. Instead of splitting keys, other systems migrate keyed state (Megaphone~\cite{hoffmann2019megaphone}, Rhino~\cite{delmonte2020rhino}, Meces~\cite{gu2022meces}), reallocate cores (Elasticutor~\cite{wang2019elasticutor}), change the parallelism (DS2~\cite{kalavri2018ds2}) or move state to remote storage (Flink~2.0~\cite{mei2025flink2}); surveys cover these mechanisms~\cite{roger2019survey,cardellini2022runtime}.
+
+Across this work three choices are shared: the objective is imbalance or throughput, not a latency target; load is counted in tuples, not in processing time; and most schemes react to skew they have already seen. From their published summaries, none of the systems above sets the number of splits from a latency target or weights load by measured per-key cost; we have not compared their full texts line by line, and our reimplementations of CheckCo, D-Choices and W-Choices (marked with a star) are provisional.
+
+\section{Motivation}
+Three observations motivate the project. First, an operator with a latency target does not need perfect balance; it needs every worker below the utilisation at which its tail latency breaks the target. Balancing beyond that point only adds splits, and each split adds partial records and state copies. Second, records of different keys can cost very different amounts of processing (an enrichment of a long text, a key with large state), so counting tuples misjudges load exactly when it matters. Third, hot sets change -- a story goes viral, rush hour moves across a city -- and a partitioner that waits to observe the change lets latency spike before it reacts. A planner that forecasts load, weights it by cost and sizes splits from the latency target addresses all three.
+
+\section{Problem Statement}
+Given a keyed stream aggregation running on $P$ workers with tumbling event-time windows and a p99 latency target $T$, design, implement and evaluate a routing planner that, in every window, chooses which hot keys to split and over how many workers, so that the number of extra partial results is as small as possible while every worker stays below a utilisation cap that keeps p99 latency within $T$ -- keeping aggregation results exact, moving no state, and comparing the planner fairly against the partitioners used in practice on real and synthetic streams.
+
+\section{Objectives}
+\begin{itemize}[leftmargin=2em]
+  \item To formulate key splitting as minimising the number of splits subject to a per-worker utilisation cap derived from a p99 latency target.
+  \item To forecast each hot key's next-window load (EWMA blended with a seasonal model), weight it by per-key cost and add an empirical uncertainty margin.
+  \item To derive the utilisation cap from an M/G/1 approximation and correct it online with a feedback controller.
+  \item To plan split pieces with list scheduling and re-plan only at window boundaries, keeping two-stage aggregation exact without state migration.
+  \item To record and replay real streams (taxi trips, Wikimedia edits, Bluesky likes) and generate a labelled synthetic Zipf workload with drift.
+  \item To build a trace-driven simulator with queue-based latency and validate its routing against a real Apache Flink job.
+  \item To compare PACE against nine partitioners under scoring rules fixed before the runs, with statistical tests, ablations and an exact small-scale optimum.
+  \item To present the results through an interactive, plain-language dashboard.
+\end{itemize}
+
+\section{Scope}
+The scope is keyed, windowed aggregation with mergeable aggregates (count, sum, distinct count with HyperLogLog, and approximate quantiles with t-digest) on a fixed number of workers. Included are trace recording and preparation, the PACE and PACE-2 planners, nine baseline partitioners, a simulator, a two-stage Flink job with an exactness test and a single-machine Flink measurement, the statistics pipeline and the dashboard. Out of scope are a distributed cluster deployment, a closed-loop forecaster and controller running inside Flink (Flink replays plans computed offline), measured per-key cost on a running operator, changing the parallelism, and joins or other non-mergeable operators. Latency results are simulated except where marked as measured in Flink.
+
+\section{Methodology}
+The work followed the staged methodology of Figure~\ref{fig:method}. Streams were recorded once and replayed locally; each trace was cut into tuning, warm-up and scored parts; PACE's parameters were tuned only on tuning data and frozen before any evaluation; and every comparison changed only the routing policy. A decision log in the repository records every change and its reason.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=0.55cm and 0.0cm]
+  \node[term] (s) {Start};
+  \node[stage, below=of s] (a) {Data Recording\\(taxi, Wikimedia, Bluesky, synthetic)};
+  \node[stage, below=of a] (b) {Trace Preparation \& EDA\\(windows, hashing, segments)};
+  \node[stage, below=of b] (c) {Forecasting \& Planning\\(PACE, PACE-2, baselines)};
+  \node[stage, below=of c] (d) {Simulation\\(routing, queues, latency)};
+  \node[stage, below=of d] (e) {Flink Validation\\(exactness, fidelity, throughput)};
+  \node[stage, below=of e] (f) {Evaluation \& Statistics\\(pre-registered scoring)};
+  \node[stage, below=of f] (g) {Dashboard \& Report\\(Next.js, paper, slides)};
+  \node[term, below=of g] (t) {End};
+  \draw[arrow] (s)--(a); \draw[arrow] (a)--(b); \draw[arrow] (b)--(c);
+  \draw[arrow] (c)--(d); \draw[arrow] (d)--(e); \draw[arrow] (e)--(f);
+  \draw[arrow] (f)--(g); \draw[arrow] (g)--(t);
+\end{tikzpicture}
+\caption{Project Methodology}
+\label{fig:method}
+\end{figure}
+
+% ════════════════════════════════════════════════════════════════════════════
+%  CHAPTER 2 — DATA SCIENCE COMPONENT
+% ════════════════════════════════════════════════════════════════════════════
+\chapterdivpage{2}{OVERVIEW OF DATA SCIENCE COMPONENT IN THE PROBLEM DOMAIN}
+\rvchap{2}{OVERVIEW OF DATA SCIENCE COMPONENT IN THE PROBLEM DOMAIN}
+\addcontentsline{toc}{chapter}{Chapter 2: Overview of Data Science Component}
+\setcounter{chapter}{2}\setcounter{section}{0}
+
+\section{Introduction}
+PACE combines a small set of established techniques: time-series forecasting, queueing theory, feedback control, list scheduling, mergeable sketches and non-parametric statistics. This chapter states each quantity the system computes, its formula and what it means for a skewed stream. Every number in the evaluation is defined by one of these formulas.
+
+\section{Relevant Technical and Mathematical Details}
+
+\subsection{Load Model, Imbalance and Fan-out}
+An operator has $P$ workers of capacity 1 (utilisation units). Time is cut into event-time windows (epochs) of length $\Delta$. Key $k$ arrives at rate $r_k$ with mean per-record cost $c_k$ seconds, so its load is $\ell_k = r_k c_k$. A plan gives key $k$ $s_k \in \{1,\dots,P\}$ pieces on distinct workers $\pi(k,1..s_k)$, each receiving $\ell_k/s_k$. Cold keys stay hashed and add $b_i$ to worker $i$, whose load is
+\begin{equation}
+\rho_i = b_i + \sum_{(k,j):\,\pi(k,j)=i} \frac{\ell_k}{s_k}.
+\end{equation}
+Imbalance is $\lambda = \max_i \rho_i / \bar{\rho}$, and the cost of splitting is the extra fan-out $\sum_k (s_k - 1)$: the partial results per window beyond one per key, which stand in for merge work and state copies.
+
+\subsection{From a Latency Target to a Utilisation Cap}
+Approximating each worker as an M/G/1 queue~\cite{kleinrock1975queueing} with mean service time $E[S]$ and squared coefficient of variation $C_s^2$, the waiting time has an approximately exponential tail $P(W>t)\approx\rho\,e^{-t/\theta}$ with $\theta = E[S](1+C_s^2)/(2(1-\rho))$, so
+\begin{equation}
+\mathrm{p99}(\rho) \approx E[S] + \theta(\rho)\,\ln(100\rho), \qquad \rho > 0.01 .
+\end{equation}
+Because this is increasing in $\rho$, bisection gives the largest $\rho^*$ with $\mathrm{p99}(\rho^*) \le T$. The cap is $C = \mathrm{clip}(\kappa\rho^*, 0.3, 0.97)$, where $\kappa$ absorbs what the model ignores (burstiness, network, serialisation). The per-window problem is to minimise $\sum_k s_k$ subject to $\max_i \rho_i \le C$.
+
+\subsection{Load Forecasting with an Uncertainty Margin}
+For each tracked key PACE forecasts the next window's share with an EWMA
+\begin{equation}
+\hat{x}_{t+1} = \alpha x_t + (1-\alpha)\hat{x}_t, \qquad \alpha = 0.3,
+\end{equation}
+blended with a seasonal naive forecast (same minute of the week, else of the day)~\cite{hyndman2021fpp3}, each weighted by its rolling mean absolute error over 30 windows. The upper forecast is $\ell_k^+ = \hat{\ell}_k(1+e_q)$, where $e_q$ is the rolling $q = 0.9$ quantile of relative error among keys of similar share. Per-key upper quantiles are not additive, so the feasibility test uses the point-forecast total $L = \sum_k \hat\ell_k + \sum_i b_i$; summing upper quantiles overstated mean utilisation by about 28\% in tuning (0.96 against 0.75).
+
+\subsection{Online Correction by a Feedback Controller}
+After each window the controller compares the observed p99 with a setpoint $\beta T$ and updates
+\begin{equation}
+\kappa \leftarrow \mathrm{clip}\!\left(\kappa \exp\!\left(-\gamma \ln \frac{\mathrm{p99}_{\mathrm{obs}}}{\beta T}\right),\ 0.5,\ 1.5\right), \qquad \gamma = 0.3 .
+\end{equation}
+A setpoint below 1 matters: an integral controller drives the observed p99 to its setpoint, so with $\beta = 1$ about half of the windows end above $T$. While a plan is infeasible the controller only tightens (conditional integration~\cite{astrom2008feedback}).
+
+\subsection{Piece Size by List Scheduling}
+If every piece is at most $g$, the average load satisfies $L/P \le C - g$, and each piece may go to any worker, then placing pieces on the least-loaded worker keeps $\max_i \rho_i \le C$ (Graham's argument~\cite{graham1969bounds}). PACE therefore sets
+\begin{equation}
+g = \max\!\left(C - \frac{L}{P},\ g_{\min} C\right), \qquad s_k = \min\!\left(P, \left\lceil \frac{\ell_k^+}{g} \right\rceil\right),
+\end{equation}
+while any plan meeting the cap needs at least $\sum_k \lceil \ell_k / C \rceil$ pieces. The variant PACE-lazy starts from this lower bound instead. Because PACE's placement is constrained (distinct workers per key, hash worker preferred), the bound is the rationale for $g$, not a guarantee: 14 of 9\,086 random instances exceed $C$ after repair, by at most $1.14\,C$.
+
+\subsection{Exact Results without State Migration}
+For any aggregate that is a commutative monoid with a merge (count, sum, min, max, HyperLogLog~\cite{flajolet2007hll} union), partial aggregation keyed by (route key, key, window) followed by a merge keyed by (key, window) equals single-stage aggregation, whatever the routing. Routing may therefore change between windows without moving state. t-digest~\cite{dunning2021tdigest} merges only approximately, so its quantile error is reported instead of equality.
+
+\subsection{Queue-Simulated Latency}
+To score policies independently of PACE's own model, each worker is simulated as an exact FIFO queue using Lindley's recursion~\cite{lindley1952queue}:
+\begin{equation}
+W_{n+1} = \max\left(0,\ W_n + S_n - A_{n+1}\right),
+\end{equation}
+where $W_n$ is the waiting time of record $n$, $S_n$ its service time (lognormal, CV 0.5 around the key's cost) and $A_{n+1}$ the inter-arrival time (Poisson within a window). Backlog carries across windows. The SLO target is $T = 5\times$ the p99 of service time alone.
+
+\subsection{Scoring and Statistics}
+\emph{SLO attainment} is the fraction of scored windows whose p99 latency is at most $T$. A test cell (workload, $P$) is won by the policy with the fewest extra partials among those with attainment $\ge 0.9$, or by the highest attainment if none reaches it. Paired comparisons use the Wilcoxon signed-rank test over cells, with Holm correction~\cite{holm1979} across ablation variants; the newest benchmark reports bootstrap 95\% intervals instead of significance, because cells share traces.
+
+\section{Summary}
+The planner turns a latency target into a utilisation cap through queueing theory, corrects the cap with feedback control, estimates load with forecasts and a quantile margin, and sizes splits with a list-scheduling bound. Exactness follows from mergeable aggregates, so routing can change every window without moving state. Evaluation uses an independent queue simulation and fixed scoring rules, so the dashboard and tables render well-defined quantities rather than ad-hoc charts.
+
+% ════════════════════════════════════════════════════════════════════════════
+%  CHAPTER 3 — SRS
+% ════════════════════════════════════════════════════════════════════════════
+\chapterdivpage{3}{SOFTWARE REQUIREMENTS SPECIFICATION}
+\rvchap{3}{SOFTWARE REQUIREMENTS SPECIFICATION}
+\addcontentsline{toc}{chapter}{Chapter 3: Software Requirements Specification}
+\setcounter{chapter}{3}\setcounter{section}{0}
+
+This chapter specifies the software and hardware needed to reproduce the study. The simulator and analysis are single-machine Python programs; the Flink job runs embedded in one JVM (a MiniCluster), so no Kafka or Docker cluster is needed to reproduce the results.
+
+\section{Software Requirements}
+The stream-processing side is written in \textbf{Java 17} on \textbf{Apache Flink 1.20.6} (the long-term-support line), built as a Maven multi-module project (common, aggregates, policies, job). It uses Apache DataSketches for HyperLogLog, t-digest for quantiles, HdrHistogram for latency histograms, and JUnit 5 with jqwik for unit and property tests. Flink runs as an embedded MiniCluster in tests and measurements.
+
+The data and analysis side is written in \textbf{Python 3.11}, managed with \textbf{uv} and checked with ruff and black. It uses pandas, NumPy and SciPy for data handling and statistics, pyarrow and DuckDB for Parquet traces and the exact-result checks, matplotlib for the paper figures, websockets and sseclient-py for recording the live Bluesky and Wikimedia streams, PyYAML for experiment configurations and SciPy's MILP interface (HiGHS) for the exact optimum study. Every run saves its configuration YAML, git commit, tool versions and hardware description.
+
+The dashboard is a \textbf{Next.js 16} application in \textbf{React 19} and TypeScript with \textbf{D3} for the charts. It reads aggregate CSV and JSON files exported from the analysis and needs no back-end server. The paper is typeset in LaTeX (IEEEtran) and the slides are generated with pptxgenjs. Table~\ref{tab:sw} summarises the stack.
+
+\begin{table}[htbp]
+\centering
+\caption{Software Stack by Architectural Layer}
+\label{tab:sw}
+\begin{tabularx}{\textwidth}{|p{3.2cm}|X|}
+\hline
+\textbf{Layer} & \textbf{Components} \\
+\hline
+Data ingestion & Python 3.11, websockets (Bluesky Jetstream), sseclient-py (Wikimedia EventStreams), pyarrow, Parquet \\
+\hline
+Planning \& simulation & Python: pandas, NumPy, SciPy; PACE planner, forecaster, controller, nine baselines, Lindley queue simulator \\
+\hline
+Stream runtime & Java 17, Apache Flink 1.20.6 (MiniCluster), DataSketches, t-digest, HdrHistogram, Maven \\
+\hline
+Analysis \& statistics & pandas, SciPy (Wilcoxon, bootstrap), DuckDB (exact-result diff), matplotlib, SciPy MILP (HiGHS) \\
+\hline
+Presentation & Next.js 16, React 19, TypeScript, D3; LaTeX (IEEEtran); pptxgenjs \\
+\hline
+Quality & pytest, JUnit 5, jqwik, ruff, black, eslint, \texttt{make test} \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Hardware Requirements}
+The simulator processes per-window key counts, not individual records, so a laptop is enough for development and most experiments; the long multi-seed sweeps benefit from more cores. The Flink measurement in this report was taken on a single 4-core machine and is labelled as such; a distributed evaluation would need a small cluster. Table~\ref{tab:hw} lists the tiers. An SSD is recommended because traces are stored as Parquet files and read repeatedly.
+
+\begin{table}[htbp]
+\centering
+\caption{Hardware Requirement Tiers}
+\label{tab:hw}
+\begin{tabularx}{\textwidth}{|p{2.6cm}|X|X|X|}
+\hline
+\textbf{Resource} & \textbf{Development} & \textbf{Full study} & \textbf{Cluster (future)} \\
+\hline
+CPU & 4-core (i5 / Ryzen 5) & 8 cores or more & several 8-core nodes \\
+\hline
+RAM & 8 GB & 16 GB & 16 GB per node \\
+\hline
+Storage & 20 GB SSD & 50 GB SSD & 50 GB SSD per node \\
+\hline
+Network & only for recording streams & only for recording streams & 10 Gbps between nodes \\
+\hline
+GPU & Not used & Not used & Not used \\
+\hline
+\end{tabularx}
+\end{table}
+
+% ════════════════════════════════════════════════════════════════════════════
+%  CHAPTER 4 — DESIGN
+% ════════════════════════════════════════════════════════════════════════════
+\chapterdivpage{4}{DESIGN OF THE PROJECT}
+\rvchap{4}{DESIGN OF THE PROJECT}
+\addcontentsline{toc}{chapter}{Chapter 4: Design of the Project}
+\setcounter{chapter}{4}\setcounter{section}{0}
+
+\section{System Architecture}
+The system has four layers, shown in Figure~\ref{fig:arch}. The \emph{data layer} records live streams once, hashes any user identifiers at record time, and stores per-window key counts as Parquet. The \emph{planning and simulation layer} runs every policy on the same traces and scores it with the same queue model. The \emph{stream runtime layer} is a two-stage Flink job that replays the same routing decisions on real records, to check exactness, routing fidelity and throughput. The \emph{analysis and presentation layer} computes the tallies and statistics and exports aggregate files that drive the paper, slides and dashboard. Only aggregates leave the data layer.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=0.35cm]
+  \node[tier, fill=rvorange!8, text width=3.0cm, minimum height=4.6cm] (data) at (0,0)
+    {\textbf{Data Layer}\\[2pt]Recorders\\(Bluesky, Wikimedia)\\NYC TLC trips\\Zipf generator\\(synthetic)\\[4pt]Parquet traces\\manifests};
+  \node[tier, fill=rvblue!6, text width=3.2cm, minimum height=4.6cm, right=0.7cm of data] (sim)
+    {\textbf{Planning \&}\\\textbf{Simulation}\\[2pt]Forecaster\\SLO controller\\PACE / PACE-2\\planner \& router\\9 baselines\\[4pt]Lindley queue\\simulator};
+  \node[tier, fill=green!6, text width=3.0cm, minimum height=4.6cm, right=0.7cm of sim] (flink)
+    {\textbf{Stream Runtime}\\[2pt]Flink 1.20\\MiniCluster\\[4pt]RouteAssigner\\Partial aggregate\\Final merge\\[4pt]exactness \&\\throughput};
+  \node[tier, fill=gray!8, text width=3.0cm, minimum height=4.6cm, right=0.7cm of flink] (ana)
+    {\textbf{Analysis \&}\\\textbf{Presentation}\\[2pt]scoring, tests\\exact MILP\\optimum\\[4pt]Next.js\\dashboard\\paper, slides};
+  \draw[arrow] (data.east) -- node[above,font=\tiny]{traces} (sim.west);
+  \draw[arrow] ([yshift=5mm]sim.east) -- node[above,font=\tiny]{plans} ([yshift=5mm]flink.west);
+  \draw[arrow] ([yshift=-5mm]sim.east) -- node[below,font=\tiny]{metrics} ([yshift=-5mm]flink.west);
+  \draw[arrow] ([yshift=5mm]flink.east) -- node[above,font=\tiny]{measured} ([yshift=5mm]ana.west);
+  \draw[arrow] ([yshift=-5mm]flink.east) -- node[below,font=\tiny]{simulated} ([yshift=-5mm]ana.west);
+\end{tikzpicture}
+\caption{System Architecture of the PACE Testbed}
+\label{fig:arch}
+\end{figure}
+
+The Flink job (Figure~\ref{fig:flink}) is designed so that routing never affects correctness. A \emph{RouteAssigner} writes the routing decision into each record; the record is keyed by an integer token chosen so that Flink's key-group assignment sends it to exactly the planned worker; partial results are aggregated per (key, window) with event-time timers; and a final stage merges partials by (key, window). Hash, round-robin, PKG and planned routing all give the single-stage result.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=0.45cm]
+  \node[stage, text width=2.2cm] (src) {Source\\(trace replay)};
+  \node[stage, text width=2.4cm, right=of src] (ra) {RouteAssigner\\($S$ subtasks)};
+  \node[stage, text width=2.4cm, right=of ra] (pa) {Partial agg.\\($P$ workers)};
+  \node[stage, text width=2.2cm, right=of pa] (fa) {Final merge\\by (key, win)};
+  \draw[arrow] (src) -- node[above,font=\tiny]{rebalance} (ra);
+  \draw[arrow] (ra) -- node[above,font=\tiny]{keyBy token} (pa);
+  \draw[arrow] (pa) -- node[above,font=\tiny]{keyBy key} (fa);
+\end{tikzpicture}
+\caption{Two-Stage Flink Job}
+\label{fig:flink}
+\end{figure}
+
+\section{Functional Description of the Modules}
+The project is decomposed into nine modules, each a separate package or source file with its own tests. Table~\ref{tab:modmap} maps them to files and outputs.
+
+\begin{table}[htbp]
+\centering
+\caption{Mapping of Modules to Source Files and Outputs}
+\label{tab:modmap}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{|p{0.5cm}|p{4.3cm}|X|p{3.0cm}|}
+\hline
+\textbf{\#} & \textbf{Source} & \textbf{Module} & \textbf{Output} \\
+\hline
+1 & \texttt{ingest/*\_recorder.py} & Stream recording & raw traces \\
+2 & \texttt{ingest/*\_prepare.py}, \texttt{zipf\_gen.py} & Trace preparation \& EDA & epoch Parquet, manifests \\
+3 & \texttt{sim/forecast.py} & Load forecasting & upper forecasts $\ell_k^+$ \\
+4 & \texttt{sim/queueing.py} & Cap model \& SLO controller & cap $C$ \\
+5 & \texttt{sim/planner.py}, \texttt{PacePlanner.java} & Plan builder & per-window plan \\
+6 & \texttt{sim/policies.py}, \texttt{Routers.java} & Policies \& PACE-2 router & record routing \\
+7 & \texttt{sim/evaluate.py} & Simulator \& evaluator & metrics per window \\
+8 & \texttt{java/job} (\texttt{PaceJob}, \texttt{Bench}) & Flink job \& measurement & exactness, throughput \\
+9 & \texttt{analysis/*.py}, \texttt{web/} & Analysis \& dashboard & tables, figures, UI \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Stream Recording Module}
+The recorders subscribe to the public Bluesky Jetstream (likes and hashtags) and the Wikimedia EventStreams recent-change feed with a descriptive User-Agent, record once and are replayed locally afterwards. Bluesky user identifiers are salted and hashed at record time; no raw identifier or post text is stored.
+
+\subsection{Trace Preparation and EDA Module}
+This module converts raw events into per-window key counts aligned to UTC window boundaries, cuts each trace into tuning, warm-up and scored segments, and writes a manifest with hashes, spans and counts for every input. The synthetic generator produces a Zipf-distributed stream (100\,000 keys, 2\,000 records/s) whose hot set is reshuffled or rotated at a drift period; all its outputs are labelled \emph{synthetic}.
+
+\subsection{Load Forecasting Module}
+For the top tracked keys, the forecaster blends an EWMA with a seasonal naive forecast, falls back to the EWMA when the blend underperforms, and produces upper forecasts with a quantile margin computed per share decile.
+
+\subsection{Cap Model and SLO Controller Module}
+This module computes the M/G/1 p99 approximation, finds the cap by bisection and corrects it each window with the integral controller of Chapter~2, including the setpoint, the hysteresis that ignores changes under 3\% and conditional integration while a plan is at risk.
+
+\subsection{Plan Builder Module}
+The planner sizes each hot key's pieces, places them in decreasing size on the least-loaded worker that does not already hold the key, keeps a key on its previous worker when that stays below the cap, repairs any overload by moving or splitting further, and merges back pieces that became small. It is deterministic (ties broken by the key's Java hash, then the key), and the Python and Java versions agree bit for bit on 300 random cases.
+
+\subsection{Policies and PACE-2 Router Module}
+This module implements every compared policy on the same interface: hash, local-global aggregation, round-robin shuffle, static salting, PKG, D-Choices*, W-Choices*, CheckCo*, PACE, PACE-lazy and PACE-2. PACE-2 adds five changes found by diagnosing PACE's losses: holder choice (C), drain-aware planning (D), in-window escalation of unforecast hot keys (E), LPT placement of unsplit keys (P) and a pooled margin (M). The Java router matches the Python one decision for decision on 120 golden cases.
+
+\subsection{Simulator and Evaluator Module}
+The evaluator turns each policy's assignment into count and cost loads per worker, imbalance, extra fan-out and queue-simulated latency, so every policy is scored identically.
+
+\subsection{Flink Job and Measurement Module}
+The two-stage job of Figure~\ref{fig:flink} runs on an embedded MiniCluster. A MiniCluster test checks exactness for count, sum and HyperLogLog and a 5\% tolerance for t-digest quantiles. A benchmark driver replays a trace at a fixed rate with synthetic per-record work and reports maximum sustained throughput, p99 latency and partial records.
+
+\subsection{Analysis and Dashboard Module}
+The analysis scripts compute tallies, paired tests and figures, generate the numbers used in the paper (so no number is typed by hand) and export aggregate files for the dashboard. The dashboard presents them in five tabs with plain-language explanations and a glossary.
+
+% ════════════════════════════════════════════════════════════════════════════
+%  CHAPTER 5 — IMPLEMENTATION
+% ════════════════════════════════════════════════════════════════════════════
+\chapterdivpage{5}{IMPLEMENTATION}
+\rvchap{5}{IMPLEMENTATION}
+\addcontentsline{toc}{chapter}{Chapter 5: Implementation}
+\setcounter{chapter}{5}\setcounter{section}{0}
+
+This chapter explains the language and platform choices and shows how the implemented system appears to the user. Short source excerpts of the cap model and the planner's split rule are given in the Appendix.
+
+\section{Programming Language Selection}
+\textbf{Python 3.11} was chosen for ingestion, simulation and analysis because the whole workflow -- reading Parquet, grouping per window, simulating queues with vectorised NumPy and running statistical tests with SciPy -- is concise in its data-science ecosystem, and because experiments are described by YAML configurations that Python reads directly. The FIFO queue is simulated with a vectorised form of Lindley's recursion (cumulative sums), which keeps a 24-hour trace with many policies fast enough for a laptop.
+
+\textbf{Java 17} was chosen for the stream side because Flink's DataStream API is a Java API and keyed state, timers and key-group assignment must be exercised exactly as in production. The planner and PACE-2 router were written in both languages; golden-case tests keep them identical, so the simulator's decisions are the ones Flink executes. \textbf{TypeScript with React} was chosen for the dashboard because its views share data-loading and formatting code, and D3 gives full control over chart encodings (bars, dot plots, heat maps and animated replays).
+
+\section{Platform Selection}
+\textbf{Apache Flink 1.20.6 LTS} was selected over Flink 2.x because the Kafka connector line for 1.20 is stable and the LTS release is what deployments use today. Flink runs as an embedded MiniCluster, which keeps the job reproducible on one machine and lets the exactness test run in the normal test suite. Traces are stored as \textbf{Parquet} files and checked with \textbf{DuckDB}. The dashboard is a static \textbf{Next.js} build that reads exported aggregate files, so it can be presented offline. A \texttt{Makefile} provides \texttt{make build}, \texttt{make test}, \texttt{make exp}, \texttt{make figs} and \texttt{make paper}.
+
+\subsection{Dashboard Overview}
+The Overview tab (Figure~\ref{fig:overview}) explains the problem, the usual fixes, PACE-2 and the scoring rule in plain words, then shows the headline numbers of the newest benchmark and of the earlier fresh-data evaluation, with each historical result labelled as such. Hard terms such as \emph{skew}, \emph{extra partials} and \emph{SLO attainment} show a definition on hover.
+
+\begin{figure}[htbp]
+\centering
+\fbox{\includegraphics[width=0.92\textwidth,height=0.38\textheight,keepaspectratio]{fig_overview.png}}
+\caption{Overview Dashboard Tab -- plain-language summary of the problem and the scoring rule, with headline results of the latest benchmark and the earlier fresh-data evaluation.}
+\label{fig:overview}
+\end{figure}
+
+\subsection{Live Replay}
+The Live replay tab (Figure~\ref{fig:replay}) replays stored simulator output for two chosen policies side by side on the same stream. Each bar is one worker's utilisation in a 10\,s window; bars above 1.0 are overloaded and red bars mark workers still draining a queue. Below, the p99 latency relative to the target is plotted over the whole run on a log scale, so a viewer can see a hot-set change, which policy misses the target and for how long.
+
+\begin{figure}[htbp]
+\centering
+\fbox{\includegraphics[width=0.92\textwidth,height=0.38\textheight,keepaspectratio]{fig_replay.png}}
+\caption{Live Replay Dashboard Tab -- PACE-2 and CheckCo* on the same synthetic stream ($s=1.4$, $P=16$, hot set reshuffled every 30 minutes): per-worker utilisation per window and p99 latency over the run.}
+\label{fig:replay}
+\end{figure}
+
+\subsection{Latest Results}
+The Latest results tab (Figure~\ref{fig:latest}) shows the stricter new-tier benchmark per workload group, recovery after drift, the Flink measurement and the distance from the exact optimum, each with a short ``what this shows'' note.
+
+\begin{figure}[htbp]
+\centering
+\fbox{\includegraphics[width=0.92\textwidth,height=0.38\textheight,keepaspectratio]{fig_latest.png}}
+\caption{Latest Results Dashboard Tab -- new-tier benchmark per workload group, recovery after drift, Flink measurement and exact-optimum check.}
+\label{fig:latest}
+\end{figure}
+
+\subsection{Reproducibility and Data Handling}
+Every run writes its configuration, git commit, Flink, Python and JDK versions, hardware description and raw metrics. Large traces stay in a git-ignored data folder; only aggregate tables, manifests and dashboard files are committed. Comparisons change only the routing policy: the same trace, parallelism, windows and seeds are used for every policy in a cell.
+
+% ════════════════════════════════════════════════════════════════════════════
+%  CHAPTER 6 — RESULTS
+% ════════════════════════════════════════════════════════════════════════════
+\chapterdivpage{6}{EXPERIMENTAL RESULTS AND ANALYSIS}
+\rvchap{6}{EXPERIMENTAL RESULTS AND ANALYSIS}
+\addcontentsline{toc}{chapter}{Chapter 6: Experimental Results and Analysis}
+\setcounter{chapter}{6}\setcounter{section}{0}
+
+This chapter gives the evaluation metrics, the datasets and the results. W4 results are synthetic; W1--W3 are real traces. All latency is simulated except Section~6.3.6, which is measured in Flink on one machine. Starred baselines are provisional reimplementations from published summaries.
+
+\section{Evaluation Metrics}
+Table~\ref{tab:evalmetrics} lists the metrics. The scoring rule, tie rule, seeds and data slices were written into the decision log before each evaluation was run, and PACE's parameters were frozen beforehand on separate tuning data.
+
+\begin{table}[htbp]
+\centering
+\caption{Evaluation Metrics}
+\label{tab:evalmetrics}
+\begin{tabularx}{\textwidth}{|p{3.2cm}|X|p{3.0cm}|}
+\hline
+\textbf{Category} & \textbf{Metric / Method} & \textbf{Target / Rule} \\
+\hline
+Latency & SLO attainment: share of scored windows with p99 $\le T$ & $\ge 0.9$ \\
+Cost of splitting & Extra partials per window, $\sum_k (s_k-1)$ & fewer is better \\
+Cell winner & Fewest extra partials among policies meeting 0.9, else highest attainment & fixed in advance \\
+Balance & Imbalance $\lambda = \max_i\rho_i/\bar\rho$ & diagnostic \\
+Correctness & Two-stage result vs.\ single-stage (count, sum, HLL; t-digest) & exact; t-digest 5\% \\
+Fidelity & Simulator vs.\ Flink per-worker record counts & small difference \\
+Runtime & Max sustained throughput, measured p99 (Flink) & higher / lower \\
+Optimality & Extra pieces vs.\ exact MILP optimum & diagnostic \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Experimental Dataset}
+Four workloads were used (Table~\ref{tab:dataset}). W1--W3 are real streams, recorded once and replayed; W4 is synthetic and labelled so everywhere. Each real trace has a tuning segment that is never scored (W1: days 15--21; W2/W3: the first 12 hours of the 24-hour recordings), and every scored slice starts with a 30-minute warm-up that is simulated but not scored.
+
+\begin{table}[htbp]
+\centering
+\caption{Workloads Used in the Study}
+\label{tab:dataset}
+\begin{tabularx}{\textwidth}{|p{1.1cm}|X|p{2.6cm}|p{1.3cm}|p{3.4cm}|}
+\hline
+\textbf{ID} & \textbf{Source} & \textbf{Key} & \textbf{Window} & \textbf{Span used} \\
+\hline
+W1 & NYC TLC high-volume for-hire trips, Jan--Feb 2026 & drop-off zone & 60 s & 59 days \\
+\hline
+W2 & Wikimedia EventStreams recent changes & wiki / page title & 10 s & 2 h, 24 h, 3.5 h recordings \\
+\hline
+W3 & Bluesky Jetstream likes and hashtags & liked post / hashtag & 10 s & 2 h, 24 h, 3.5 h recordings \\
+\hline
+W4 & Zipf generator, 100\,000 keys, 2\,000 rec/s, drift (\emph{synthetic}) & key id & 10 s & 1.5 h runs, several seeds \\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Performance Analysis}
+
+\subsection{Simulator Fidelity}
+One 600\,s W4 trace was replayed through both the simulator and the Flink job at $P \in \{4, 8, 16\}$, and per-worker record counts per 60\,s window were compared (Table~\ref{tab:e0}). Hash routing matches exactly. For splitting policies the worker that a record of a split key reaches depends on arrival order at the route assigners, so counts differ by at most 0.8\% on average and imbalance by at most 0.025; the largest single difference is PKG's (11.7\%), and PACE's is 0.70\%. The simulator's routing is therefore faithful; this says nothing about the fidelity of simulated latency.
+
+\begin{table}[htbp]
+\centering
+\caption{Simulator vs.\ Flink Routing on One W4 Synthetic Trace (mean / max relative difference of per-worker counts in \%, max $|\Delta\lambda|$)}
+\label{tab:e0}
+\begin{tabularx}{\textwidth}{|X|c|c|c|}
+\hline
+\textbf{Policy} & $P=4$ & $P=8$ & $P=16$ \\
+\hline
+Hash & 0.00 / 0.00 / 0.000 & 0.00 / 0.00 / 0.000 & 0.00 / 0.00 / 0.000 \\
+Round-robin & 0.00 / 0.00 / 0.000 & 0.00 / 0.00 / 0.000 & 0.12 / 0.16 / 0.002 \\
+PKG & 0.13 / 0.56 / 0.004 & 0.50 / 11.70 / 0.025 & 0.76 / 5.92 / 0.016 \\
+CheckCo* & 0.00 / 0.00 / 0.000 & 0.01 / 0.13 / 0.001 & 0.02 / 0.24 / 0.002 \\
+PACE & 0.03 / 0.14 / 0.001 & 0.08 / 0.36 / 0.003 & 0.18 / 0.70 / 0.008 \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Earlier Experiments and Why PACE-2 Exists}
+The original PACE was first run through a regime grid and drift, cost, SLO, ablation and sensitivity experiments. On the W4 grid it met the target in 13 of 20 settings, and with uneven per-key cost (CV 0.5) it kept attainment 0.85 where count-based partitioners fell to 0.01 or below; cost weighting was the component that mattered most. It also lost: at high skew, attainment fell to zero for about 30 windows after each hot-set change, because a new hot key stayed on its hashed worker until the forecaster saw it; and at small $P$, CheckCo* met the target with fewer partials because PACE's piece rule splits more than necessary. These diagnosed losses led to PACE-2, which was tuned only on tuning data and frozen before the fresh-data evaluation.
+
+\subsection{Fresh-Data Evaluation}
+PACE-2, PACE and every baseline were evaluated on data that no design or tuning step had used: new W4 seeds, a different 24-hour Wikimedia day, a fresh Bluesky replay and unused taxi days, in 35 (workload, $P$) cells (Table~\ref{tab:fresh}). PACE-2 won 16 cells and met attainment 0.9 in 34; the runner-up, CheckCo*, won 13 but met 0.9 in only 15. PACE-2 is the most frequent winner but does not win a majority. Five cells were exact ties and, as published, were broken by policy name in CheckCo*'s favour; under the tie rule declared afterwards PACE-2 would have 17 wins and CheckCo* 10, which we disclose but do not claim. Round-robin attains more on average (0.98 against 0.95) but at 2\,564 extra partials per window against PACE-2's 32.4.
+
+\begin{table}[htbp]
+\centering
+\caption{Fresh-Data Scoring of the Frozen PACE-2 over 35 Cells (Local-global B2 excluded as an upper bound)}
+\label{tab:fresh}
+\begin{tabularx}{\textwidth}{|X|c|c|c|c|c|c|}
+\hline
+\textbf{Policy} & \textbf{Wins} & \textbf{Pareto} & \textbf{Met} & \textbf{Att. mean} & \textbf{Att. min} & \textbf{Extra partials} \\
+\hline
+\textbf{PACE-2} & \textbf{16} & \textbf{29} & 34 & 0.949 & 0.894 & 32.4 \\
+CheckCo* & 13 & 26 & 15 & 0.760 & 0.000 & 5.67 \\
+PACE-lazy & 4 & 22 & 10 & 0.707 & 0.015 & 7.83 \\
+D-Choices* & 2 & 18 & 19 & 0.678 & 0.000 & 336 \\
+Round-robin (B3) & 0 & 25 & \textbf{35} & \textbf{0.983} & \textbf{0.961} & 2564 \\
+Hash (B1) & 0 & 21 & 2 & 0.175 & 0.000 & 0 \\
+PKG & 0 & 16 & 17 & 0.518 & 0.000 & 310 \\
+W-Choices* & 0 & 16 & 24 & 0.916 & 0.669 & 479 \\
+Static salting (B4) & 0 & 11 & 2 & 0.175 & 0.000 & 1.87 \\
+PACE & 0 & 7 & 25 & 0.893 & 0.643 & 68.1 \\
+\hline
+\end{tabularx}
+\end{table}
+
+The wins split cleanly by regime (Figure~\ref{fig:regime}). On W4 at $P \ge 16$ PACE-2 won 11 of 12 cells; at $P \le 8$ CheckCo* won 8 of 8, almost always without splitting at all. On W2 PACE-2 won 5 of 9 cells and met 0.9 in all of them; on the low-skew W3 control CheckCo* won all 3; and on the taxi data W1, PACE-lazy won all 3 with almost no extra partials. Paired over cells (Wilcoxon signed-rank), PACE-2 attained more than CheckCo* (median $+0.06$, $p = 4\times10^{-7}$) at 8.4 times its partials, and was statistically indistinguishable from W-Choices* ($-0.01$, $p = 0.6$) at 6.8\% of its partials.
+
+\begin{figure}[htbp]
+\centering
+\fbox{\includegraphics[width=0.80\textwidth,height=0.36\textheight,keepaspectratio]{fig_regime.png}}
+\caption{Fresh-data winner of each W4 synthetic cell by Zipf skew $s$ and parallelism $P$ (pre-registered rule; seed means; simulated).}
+\label{fig:regime}
+\end{figure}
+
+\subsection{Ablation of PACE-2}
+Each PACE-2 component was removed in turn on the same fresh data (Table~\ref{tab:abl}, W4 synthetic shown). LPT placement (P) matters most on W4: without it only 9 of 20 cells meet the target. Escalation (E) and holder choice (C) each cost about 0.03 in attainment when removed. Drain-aware planning (D) has no measurable effect, because escalation and LPT placement already remove the post-drift backlog that motivated it. The pooled margin (M) and setpoint $\beta$ move PACE-2 along the attainment--partials frontier: removing them buys a little attainment at many more partials.
+
+\begin{table}[htbp]
+\centering
+\caption{PACE-2 Ablation on Fresh W4 Synthetic Data ($^\dagger$: attainment differs from PACE-2, paired Wilcoxon $p<0.05$, uncorrected)}
+\label{tab:abl}
+\begin{tabularx}{\textwidth}{|X|c|c|c|c|}
+\hline
+\textbf{Variant} & \textbf{Att. mean} & \textbf{Att. min} & \textbf{Met} & \textbf{Partials} \\
+\hline
+PACE-2 (frozen) & 0.946 & 0.91 & 20/20 & 42.5 \\
+-- C holder choice & 0.918$^\dagger$ & 0.85 & 17/20 & 50.3 \\
+-- D drain-aware plan & 0.945 & 0.90 & 19/20 & 42.4 \\
+-- E escalation & 0.914$^\dagger$ & 0.86 & 16/20 & 50.3 \\
+-- P LPT placement & 0.898$^\dagger$ & 0.84 & 9/20 & 46.5 \\
+-- M pooled margin & 0.953$^\dagger$ & 0.92 & 20/20 & 52.8 \\
+setpoint $\beta = 0.8$ & 0.962$^\dagger$ & 0.94 & 20/20 & 83.0 \\
+PACE (original) & 0.897$^\dagger$ & 0.64 & 15/20 & 104.3 \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{New-Tier Benchmark and Recovery after Drift}
+A stricter benchmark was then fixed in advance: new W4 seeds 9--13 across skew levels, cost variation and SLO factors; three W1 days not used before; and Wikimedia and Bluesky streams recorded for this purpose (3.5\,h, scored for 2\,h after warm-up). The three groups are never pooled (Table~\ref{tab:t11}). PACE-2 wins the most W2/W3 cells, ties CheckCo* on the synthetic group, and trails PACE-lazy on W1; it is not a majority winner in any group. It met 0.9 in 10 of 14, 9 of 9 and 10 of 12 cells, against 5, 4 and 3 for CheckCo*. Round-robin attains more in every group (+0.02 to +0.04) at 8--94 times PACE-2's partials. With per-key cost CV 1 no policy reaches 0.9.
+
+\begin{table}[htbp]
+\centering
+\caption{New-Tier Benchmark (simulated): wins (+ shared wins under the declared tie rule) and cells meeting 0.9 per group}
+\label{tab:t11}
+\footnotesize
+\begin{tabularx}{\textwidth}{|X|c|c|c|c|c|c|c|}
+\hline
+ & \multicolumn{3}{c|}{\textbf{W4 synthetic (14)}} & \multicolumn{2}{c|}{\textbf{W1 (9)}} & \multicolumn{2}{c|}{\textbf{W2/W3 (12)}} \\
+\hline
+\textbf{Policy} & \textbf{Wins} & \textbf{Met} & \textbf{Part.} & \textbf{Wins} & \textbf{Met} & \textbf{Wins} & \textbf{Met} \\
+\hline
+\textbf{PACE-2} & \textbf{5+2} & 10 & 44.5 & 4 & 9 & \textbf{4} & 10 \\
+PACE & 0+2 & 8 & 77.3 & 0 & 9 & 1 & 4 \\
+PACE-lazy & 1+2 & 4 & 6.4 & \textbf{5} & 7 & 2 & 3 \\
+CheckCo* & \textbf{5+2} & 5 & 4.7 & 0 & 4 & 3 & 3 \\
+Round-robin & 1+2 & 10 & 4162.6 & 0 & 9 & 0 & 12 \\
+W-Choices* & 0+2 & 3 & 640.9 & 0 & 9 & 0+1 & 12 \\
+D-Choices* & 0+2 & 3 & 371.3 & 0 & 8 & 0+2 & 7 \\
+PKG & 0+2 & 3 & 342.0 & 0 & 9 & 0+2 & 6 \\
+Hash & 0+2 & 0 & 0.0 & 0 & 0 & 0 & 0 \\
+\hline
+\end{tabularx}
+\end{table}
+
+Figure~\ref{fig:drift} follows the window p99 through each hot-set change in the $s = 1.2$ synthetic cells. PACE-2 exceeds the target for 2 windows at both $P = 8$ and $P = 32$; PACE and CheckCo* exceed it for 5--19 windows. In-window escalation removes the gap: forecast-only designs wait for the next plan.
+
+\begin{figure}[htbp]
+\centering
+\fbox{\includegraphics[width=0.80\textwidth,height=0.34\textheight,keepaspectratio]{fig_drift.png}}
+\caption{Window p99 relative to the target $T$ around a hot-set change (W4 synthetic, $s=1.2$; median over 5 seeds and 2 changes; simulated).}
+\label{fig:drift}
+\end{figure}
+
+\subsection{Measured in Flink}
+To check that the simulated trade-off survives a real runtime, the Flink job was run with synthetic per-record work on a local MiniCluster: one 4-core machine, $P=4$ workers, 2 routers, three repeats, with PACE-2 replaying plans computed offline and routing each record live (Table~\ref{tab:t09}). Hash routing saturates first on both traces and its p99 is an order of magnitude higher. PACE-2 and round-robin sustain similar maximum rates; PACE-2 emits about two thirds of round-robin's partials on W4 and about a third on W2, with lower p99 on W4 and at the high W2 rate. This is a single-machine measurement: it checks the ranking, not absolute cluster performance.
+
+\begin{table}[htbp]
+\centering
+\caption{Measured on a Flink MiniCluster ($P=4$, mean of 3 repeats; p99 in ms at offered rates 50k/90k (W4) and 60k/130k (W2) records/s)}
+\label{tab:t09}
+\begin{tabularx}{\textwidth}{|X|l|c|c|c|c|}
+\hline
+\textbf{Workload} & \textbf{Policy} & \textbf{Max rate} & \textbf{p99 (mod.)} & \textbf{p99 (high)} & \textbf{Partials} \\
+\hline
+W4 synthetic & Hash & 77k & 332.4 & 3800.8 & 172.4k \\
+W4 synthetic & Round-robin & 101k & 50.5 & 1453.7 & 260.7k \\
+W4 synthetic & \textbf{PACE-2} & \textbf{105k} & \textbf{29.0} & \textbf{816.1} & 173.0k \\
+\hline
+W2 wiki & Hash & 93k & 13.1 & 4484.0 & 7.9k \\
+W2 wiki & Round-robin & 139k & \textbf{8.4} & 707.9 & 23.6k \\
+W2 wiki & \textbf{PACE-2} & \textbf{141k} & 9.5 & \textbf{609.6} & 8.4k \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Distance from the Optimal Plan}
+On 1\,620 small static synthetic instances ($P$ 2--4, 3--8 hot keys, Zipf $s$ 0.8--1.6, utilisation 0.6--0.9), a mixed-integer program found the minimum-split plan exactly, checked against brute-force enumeration (Table~\ref{tab:t12}). PACE's planner uses on average 3.33 more extra pieces than the optimum -- about four times the minimum -- and all of the excess comes from its conservative piece-size rule: when the optimum must use the same piece counts, PACE's placement is optimal in every instance. PACE-lazy is almost always optimal but leaves a worker over the cap in 186 instances. A cheaper PACE-2 variant motivated by this gap failed its pre-declared tuning rule and was not adopted.
+
+\begin{table}[htbp]
+\centering
+\caption{Planner vs.\ Exact Minimum-Split Plan on 1\,620 Static Synthetic Instances}
+\label{tab:t12}
+\begin{tabularx}{\textwidth}{|X|c|c|c|c|c|}
+\hline
+\textbf{Planner} & \textbf{Over cap} & \textbf{= optimum} & \textbf{Excess} & \textbf{Gap (median)} & \textbf{Own rule} \\
+\hline
+PACE & 0 & 83 & 3.33 & 3.00 & 0.00 \\
+PACE-2 & 0 & 83 & 3.33 & 3.00 & 0.00 \\
+PACE-lazy & 186 & 1427 & 0.01 & 0.00 & -- \\
+\hline
+\end{tabularx}
+\end{table}
+
+The headline results across all experiments are consolidated in Table~\ref{tab:summary}.
+
+\begin{table}[htbp]
+\centering
+\caption{Overall Results Summary}
+\label{tab:summary}
+\begin{tabularx}{\textwidth}{|X|c|X|}
+\hline
+\textbf{Metric} & \textbf{Value} & \textbf{Note} \\
+\hline
+Simulator vs.\ Flink routing difference & 0.8\% mean & hash exact \\
+Fresh-data cells won by PACE-2 & 16 / 35 & runner-up CheckCo* 13 \\
+Fresh-data cells meeting 0.9 (PACE-2) & 34 / 35 & round-robin 35 at 79$\times$ partials \\
+Mean attainment (PACE-2) & 0.95 & worst cell 0.89 \\
+New-tier cells meeting 0.9 (PACE-2) & 29 / 35 & best other splitter 24 \\
+Windows above $T$ after a hot-set change & 2 & others 5--19 \\
+Flink max throughput, W4 (PACE-2 / hash) & 105k / 77k rec/s & single machine \\
+Flink p99 at 90k rec/s, W4 (PACE-2 / hash) & 816 / 3\,801 ms & single machine \\
+Extra pieces vs.\ exact optimum & +3.33 & from the piece rule \\
+Exactness (count, sum, HLL) & exact & all routings \\
+\hline
+\end{tabularx}
+\end{table}
+
+% ════════════════════════════════════════════════════════════════════════════
+%  CHAPTER 7 — CONCLUSION
+% ════════════════════════════════════════════════════════════════════════════
+\chapterdivpage{7}{CONCLUSION AND FUTURE ENHANCEMENT}
+\rvchap{7}{CONCLUSION AND FUTURE ENHANCEMENT}
+\addcontentsline{toc}{chapter}{Chapter 7: Conclusion and Future Enhancement}
+\setcounter{chapter}{7}\setcounter{section}{0}
+
+\section{Limitations of the Project}
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Simulated latency:} outside the Flink measurement, latency comes from a queue model without network, serialisation, garbage collection or backpressure.
+  \item \textbf{Single-machine Flink:} the measurement runs in one JVM with synthetic per-record work and replayed plans; it checks the ranking, not absolute performance in a cluster~\cite{karimov2018benchmarking}.
+  \item \textbf{Offline forecaster:} the forecaster and controller do not run inside Flink; Flink replays plans the simulator produced.
+  \item \textbf{Cost estimate:} per-key cost in the simulator is the true cost with 10\% noise; no cost is measured on a running operator, and W2 uses comment length as a proxy.
+  \item \textbf{Baselines:} CheckCo*, D-Choices* and W-Choices* follow published summaries; Sa-Stream, Pd-Stream and Dalton are not reimplemented.
+  \item \textbf{Revision after losses:} PACE-2 was designed after diagnosing PACE's losses; it was tuned only on separate data and frozen, but the synthetic generator it was diagnosed on also produces evaluation traces (with other seeds).
+  \item \textbf{Short real recordings:} the newest Wikimedia and Bluesky streams last 3.5 hours, and cells that share a trace are not independent.
+\end{itemize}
+
+\section{Future Enhancements}
+\begin{itemize}[leftmargin=2em]
+  \item \textbf{Closed loop in Flink:} run the forecaster and controller inside the job and re-plan from measured state.
+  \item \textbf{Cheaper piece rule:} start from the lower bound $\lceil\ell_k/C\rceil$ and fall back to the conservative rule only when a plan is short, to close the gap to the optimum.
+  \item \textbf{Measured per-key cost:} time sampled records on the running operator instead of using the simulator's cost table.
+  \item \textbf{Bounded-memory hot-key tracking:} replace exact per-window counts with a Space-Saving~\cite{metwally2005spacesaving} or newer heavy-hitter sketch~\cite{ngo2025chk}.
+  \item \textbf{Distributed evaluation:} repeat the measurement on a multi-node cluster and verify the closest systems against their full texts.
+\end{itemize}
+
+\section{Summary}
+This project cast key splitting for latency-sensitive stream aggregation as minimising the number of splits under a utilisation cap derived from a p99 latency target, with cost-weighted forecast loads and re-planning only at window boundaries, and built a complete testbed to evaluate it: stream recorders, a validated simulator, a two-stage Flink job that keeps results exact, a statistics pipeline and an interactive dashboard. The frozen revision PACE-2 won more held-out cells than any other policy (16 of 35) and met the latency target in 34 of 35, but it never won a majority: CheckCo* is the cheaper choice at small parallelism and low skew, and round-robin buys a little more attainment with many times the partials. PACE-2's clearest advantage is recovery after a hot-set change (2 windows against 5--19), and on a local Flink MiniCluster it sustained 105k records/s against 77k for hash routing. The exact-optimum study shows that its placement is optimal for its own rule and that the rule costs about four times the minimum splits -- the most direct target for future work.
+
+% ════════════════════════════════════════════════════════════════════════════
+%  REFERENCES
+% ════════════════════════════════════════════════════════════════════════════
+\newpage
+\rvhead{REFERENCES}
+\addcontentsline{toc}{chapter}{References}
+\setcounter{chapter}{8}\setcounter{section}{0}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+% ════════════════════════════════════════════════════════════════════════════
+%  APPENDIX
+% ════════════════════════════════════════════════════════════════════════════
+\newpage
+\rvhead{APPENDIX}
+\addcontentsline{toc}{chapter}{Appendix}
+\setcounter{chapter}{9}\setcounter{section}{0}
+
+\noindent\textbf{\large Appendix : Additional Dashboard Screenshots and Source Excerpts}
+
+\vspace{6pt}
+The following figures show the two historical dashboard tabs not included in Chapter~5.
+
+\begin{figure}[H]
+\centering
+\fbox{\includegraphics[width=0.82\textwidth,height=0.36\textheight,keepaspectratio]{fig_earlier.png}}
+\caption{Earlier Results View (historical) -- fresh-data tally per policy and winner per cell}
+\label{fig:earlier}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\fbox{\includegraphics[width=0.82\textwidth,height=0.36\textheight,keepaspectratio]{fig_checks.png}}
+\caption{Ablation and Checks View (historical) -- component ablation, project gates and simulator fidelity}
+\label{fig:checks}
+\end{figure}
+
+The listings below are excerpts from \texttt{sim/queueing.py} and \texttt{sim/planner.py}; docstrings and comments are shortened.
+
+\begin{lstlisting}[caption={M/G/1 p99 approximation and cap by bisection (sim/queueing.py)}]
+def mg1_p99(utilization, mean_service_s, service_scv):
+    if utilization >= 1:
+        return math.inf
+    if utilization <= 0.01:
+        return mean_service_s
+    theta = mean_service_s * (1 + service_scv) / (2 * (1 - utilization))
+    return mean_service_s + theta * math.log(100 * utilization)
+
+def cap_for_slo(slo_target_s, mean_service_s, service_scv, tol=1e-6):
+    if mg1_p99(0.01, mean_service_s, service_scv) > slo_target_s:
+        return 0.01
+    lo, hi = 0.01, 0.9999
+    if mg1_p99(hi, mean_service_s, service_scv) <= slo_target_s:
+        return hi
+    while hi - lo > tol:
+        mid = (lo + hi) / 2
+        if mg1_p99(mid, mean_service_s, service_scv) <= slo_target_s:
+            lo = mid
+        else:
+            hi = mid
+    return lo
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Feasibility test, piece size and split counts (sim/planner.py)}]
+p, cap = num_workers, utilization_cap
+if total is None:
+    total = sum(key_loads.values()) + sum(cold_loads)
+at_risk = False
+if total > p * cap:  # infeasible: best-effort balance, signal scale-out
+    cap = total / p * (1 + params.overload_margin)
+    at_risk = True
+piece_load_limit = max(cap - total / p, params.min_piece_fraction * cap)
+split_unit = cap if params.lazy_split else piece_load_limit
+limit = min(p, params.max_pieces) if params.max_pieces > 0 else p
+split_count = {
+    k: min(limit, max(1, math.ceil(v / split_unit))) if v > 0 else 1
+    for k, v in key_loads.items()
+}
+# deterministic tie break: load, then the Java string hash, then the key
+order = sorted(key_loads, key=lambda k: (-key_loads[k], _java_hash(k), k))
+\end{lstlisting}
+
+\end{document}
