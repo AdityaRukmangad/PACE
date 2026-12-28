@@ -82,45 +82,68 @@ text([
 ], LX + 2, 513, LW - 4, 222, { ...body, align: "left", paraSpaceAfter: 2 });
 
 bar("Methodology", LX, 730, LW);
-const steps = [
-  ["01", "RECORD & REPLAY STREAMS", "1F5FAF", "EEF4FC",
-    ["Record NYC taxi trips, Wikimedia edits and Bluesky likes once; replay locally.",
-     "Synthetic Zipf stream with drift, labelled synthetic."]],
-  ["02", "FORECAST COST-WEIGHTED LOAD", "2E8A65", "EEF8F2",
-    ["EWMA blended with a seasonal model, times per-key cost.",
-     "Upper forecast with a 0.9-quantile error margin."]],
-  ["03", "LATENCY TARGET TO CAP", "23868C", "EEF8F8",
-    ["M/G/1 tail approximation gives the largest safe utilisation.",
-     "Integral controller corrects it from observed p99."]],
-  ["04", "PLAN MINIMUM SPLITS", "D08A35", "FFF6EA",
-    ["Size pieces, place them by list scheduling, repair overloads.",
-     "Two-stage aggregation keeps results exact; no state moves."]],
-  ["05", "SIMULATE & SCORE", "8A5BBF", "F6F2FB",
-    ["Exact FIFO queue per worker (Lindley) gives p99 per window.",
-     "Win = fewest extra partials among policies meeting the 90% target."]],
-  ["06", "VALIDATE IN FLINK", "1F4E9A", "EEF3FB",
-    ["Flink 1.20 two-stage job: exactness and routing fidelity.",
-     "Measure throughput and p99 on a MiniCluster."]],
-];
-const CW = 200, CH = 166, cx = [LX + 4, LX + 236], cy = [762, 944, 1126];
-const pos = [[0, 0], [1, 0], [1, 1], [0, 1], [0, 2], [1, 2]];
-steps.forEach(([n, title, col, fill, pts], i) => {
-  const x = cx[pos[i][0]], y = cy[pos[i][1]];
-  rrect(x, y, CW, CH, fill, col, 0.5);
-  s.addShape(pres.shapes.OVAL, { x: u(x + 9), y: u(y + 9), w: u(26), h: u(26), fill: { color: col }, line: { type: "none" } });
-  text(n, x + 9, y + 9, 26, 26, { fontFace: SANS, fontSize: 20, bold: true, color: "FFFFFF", align: "center", valign: "middle" });
-  text(title, x + 40, y + 12, CW - 46, 20, { fontFace: SANS, fontSize: 20, bold: true, color: col, valign: "middle" });
-  s.addShape(pres.shapes.LINE, { x: u(x + 12), y: u(y + 39), w: u(CW - 24), h: 0, line: { color: "D5DBE6", width: 1 } });
-  text(pts.map((p, j) => ({ text: p, options: { bullet: true, breakLine: j < pts.length - 1 } })),
-    x + 12, y + 45, CW - 22, CH - 50, { fontSize: 25, paraSpaceAfter: 6, lineSpacingMultiple: 0.98 });
-});
-const arrow = (shape, x, y, w, h, col) =>
-  s.addShape(shape, { x: u(x), y: u(y), w: u(w), h: u(h), fill: { color: col }, line: { type: "none" } });
-arrow(pres.shapes.RIGHT_ARROW, cx[0] + CW + 7, cy[0] + CH / 2 - 8, 18, 16, "235497");
-arrow(pres.shapes.DOWN_ARROW, cx[1] + CW / 2 - 8, cy[0] + CH + 3, 16, 11, "2E8A65");
-arrow(pres.shapes.LEFT_ARROW, cx[0] + CW + 7, cy[1] + CH / 2 - 8, 18, 16, "23868C");
-arrow(pres.shapes.DOWN_ARROW, cx[0] + CW / 2 - 8, cy[1] + CH + 3, 16, 11, "D08A35");
-arrow(pres.shapes.RIGHT_ARROW, cx[0] + CW + 7, cy[2] + CH / 2 - 8, 18, 16, "8A5BBF");
+// Methodology as a system diagram: per-window pipeline, slow (p99 feedback) and fast
+// (in-window escalation) loops, then the evaluation chain.
+const ln = (x, y, w, h, col, o = {}) =>
+  s.addShape(pres.shapes.LINE, { x: u(x), y: u(y), w: u(w), h: u(h),
+    line: { color: col, width: 3, ...o.line }, flipH: !!o.flipH, flipV: !!o.flipV });
+const node = (x, y, w, h, n, title, body, col, fill, bodySize = 18) => {
+  rrect(x, y, w, h, fill, col, 0.18);
+  s.addShape(pres.shapes.OVAL, { x: u(x + 6), y: u(y + 6), w: u(20), h: u(20), fill: { color: col }, line: { type: "none" } });
+  text(n, x + 6, y + 6, 20, 20, { fontFace: SANS, fontSize: 16, bold: true, color: "FFFFFF", align: "center", valign: "middle" });
+  text(title, x + 30, y + 5, w - 34, 22, { fontFace: SANS, fontSize: 17, bold: true, color: col, valign: "middle", lineSpacingMultiple: 0.9 });
+  s.addShape(pres.shapes.LINE, { x: u(x + 8), y: u(y + 31), w: u(w - 16), h: 0, line: { color: "D5DBE6", width: 1 } });
+  text(body, x + 8, y + 35, w - 16, h - 39, { fontSize: bodySize, lineSpacingMultiple: 0.95 });
+};
+const AR = { endArrowType: "triangle" };
+
+text("PER WINDOW, FOR EACH OPERATOR", LX + 4, 764, 300, 12, { fontFace: SANS, fontSize: 15, bold: true, color: MUTED });
+
+// Row 1: pipeline
+const bw = 96, by = 780, bh = 128, bx = [21, 133, 245, 357];
+node(bx[0], by, bw, bh, "1", "STREAMS", "NYC taxi, Wikimedia edits, Bluesky likes; Zipf with drift (synthetic).", "1F5FAF", "EEF4FC", 20);
+node(bx[1], by, bw, bh, "2", "FORECAST", "EWMA + seasonal, × per-key cost, + 0.9-quantile error margin.", "2E8A65", "EEF8F2", 20);
+node(bx[2], by, bw, bh, "4", "PLAN SPLITS", "Fewest pieces so every worker stays under C; list scheduling + repair.", "D08A35", "FFF6EA", 20);
+node(bx[3], by, bw, bh, "5", "FLINK ROUTER", "Two-stage aggregation keeps results exact; no state moves.", "1F4E9A", "EEF3FB", 20);
+[0, 1, 2].forEach((i) => ln(bx[i] + bw + 1, by + bh / 2, 14, 0, "6B7385", { line: AR }));
+
+// Row 2: latency target -> cap, with feedback from the router
+const cx0 = 133, cw = 208, cy0 = 946, ch = 92;
+node(cx0, cy0, cw, ch, "3", "LATENCY TARGET → CAP C",
+  "M/G/1 tail model gives the largest safe load; an integral controller corrects it online.", "23868C", "EEF8F8", 21);
+text([{ text: "p99", options: { breakLine: true } }, { text: "target T" }], 21, cy0 + 26, 70, 34,
+  { fontFace: SANS, fontSize: 20, bold: true, color: "23868C", align: "center", valign: "middle" });
+ln(92, cy0 + 43, 40, 0, "23868C", { line: AR });
+ln(bx[2] + bw / 2, by + bh + 1, 0, cy0 - by - bh - 2, "23868C", { flipV: true, line: AR });
+text("cap C", bx[2] + bw / 2 + 4, by + bh + 10, 50, 14, { fontFace: SANS, fontSize: 16, bold: true, color: "23868C" });
+// slow loop: observed p99 back to the controller
+const fx = bx[3] + 30, fy = cy0 + ch - 18;
+ln(fx, by + bh + 1, 0, fy - by - bh - 1, "1F4E9A");
+ln(cx0 + cw + 1, fy, fx - cx0 - cw - 1, 0, "1F4E9A", { flipH: true, line: AR });
+text("observed p99", cx0 + cw + 4, fy + 3, 90, 14, { fontFace: SANS, fontSize: 15, bold: true, color: "1F4E9A" });
+// fast loop: dashed, from the router to its legend
+const qx = bx[3] + 80;
+ln(qx, by + bh + 1, 0, 1062 - by - bh - 1, "8A5BBF", { line: { dashType: "dash", width: 3 } });
+
+// Row 3: loop legend
+rrect(21, 1062, 210, 58, "F4F6FA", "B8C2D6", 0.2);
+ln(30, 1076, 28, 0, "1F4E9A");
+text("Slow loop · every window", 62, 1068, 165, 16, { fontFace: SANS, fontSize: 17, bold: true, color: "1F4E9A" });
+text("Re-plan at the window boundary from observed p99.", 30, 1086, 196, 30, { fontSize: 19, lineSpacingMultiple: 0.95 });
+rrect(243, 1062, 210, 58, "F7F3FB", "C9B6E4", 0.2);
+ln(252, 1076, 28, 0, "8A5BBF", { line: { dashType: "dash", width: 3 } });
+text("Fast loop · inside window", 284, 1068, 165, 16, { fontFace: SANS, fontSize: 17, bold: true, color: "8A5BBF" });
+text("PACE-2 gives unforecast hot keys more workers at once.", 252, 1086, 196, 30, { fontSize: 19, lineSpacingMultiple: 0.95 });
+
+// Row 4: evaluation chain
+s.addShape(pres.shapes.LINE, { x: u(21), y: u(1141), w: u(432), h: 0, line: { color: "C9D1E0", width: 1.5, dashType: "dash" } });
+rrect(178, 1134, 118, 15, "5B4FB0", null, 0.5);
+text("HOW WE EVALUATE", 178, 1134, 118, 15, { fontFace: SANS, fontSize: 15, bold: true, color: "FFFFFF", align: "center", valign: "middle" });
+const ew = 132, ey = 1160, eh = 120, ex = [21, 171, 321];
+node(ex[0], ey, ew, eh, "A", "SIMULATE", "Exact FIFO queue per worker gives p99 each window; routing matches Flink within 0.8%.", "8A5BBF", "F6F2FB", 20);
+node(ex[1], ey, ew, eh, "B", "COMPARE", "10 policies on held-out data, rules fixed in advance; win = fewest partials at ≥\u00A090%\u00A0SLO.", "6B4FB0", "F3F1FB", 20);
+node(ex[2], ey, ew, eh, "C", "VALIDATE IN FLINK", "MiniCluster, P = 4: exact results, throughput and p99 against hash and round-robin.", "4A55A8", "F0F2FB", 20);
+[0, 1].forEach((i) => ln(ex[i] + ew + 1, ey + eh / 2, 16, 0, "6B7385", { line: AR }));
 
 // ── Right column ────────────────────────────────────────────────────────────
 const RX = 478, RW = 430;
